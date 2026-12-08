@@ -27,6 +27,9 @@ the repository root.
 | **Heavy areas** | no | Code whose change needs a background agent however small it looks, such as a scheduler or stored samples | A build that reaches one goes to an agent; a light build that reaches one stops and is handed over |
 | **Hard rules** | no | Rules quoted verbatim in every brief, such as services and databases a builder may not write to | Pasted word for word into the brief, ahead of the skill's own rules |
 | **Branch prefixes** | no | The allowed `<type>` prefixes of branch names | Defaults to `feat`, `fix`, `refactor`, `docs`, `chore` |
+| **Review tiers** | no | What makes a build light (one review round) rather than full (review until clean) | Set when a build starts; defaults to one area, about 300 lines or fewer, no hard rule, heavy area, stored data or security |
+| **Max parallel builds** | no | How many builds may run at once | Defaults to 2; a further approved issue waits |
+| **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the second agent at the gate when the condition holds |
 | **CI wait** | no | How long to wait for the PR's CI checks | Waited on before "ready" when the PR has checks; defaults to 30 minutes |
 | **Deploy** | no | The tree to deploy from, the deploy command, and the post-deploy checks to show | Used only on "deploy and check"; without it there is nothing to deploy |
@@ -57,6 +60,9 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
   > <rule, quoted exactly as builders must read it>
 - **Branch prefixes:** `feat`, `fix`, `refactor`, `docs`, `chore`
 - **Review extras:** when <condition>, <check>
+- **Review tiers:** light is <rule>; everything else is full
+- **Max parallel builds:** <N>
+- **Guarded files:** `<path>` <sha256, first 16 hex>
 - **CI wait:** <minutes> minutes
 - **Approval label:** `ready-for-agent`
 - **Issue template:** <headings, or a path>
