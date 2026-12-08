@@ -95,6 +95,12 @@ built in two phases: the builder investigates and STOPS with a report and the fo
 recommendation; the owner decides (ask at most four questions at once); the decisions are recorded
 as a comment on the issue; then the build goes on.
 
+**An issue that needs what the hard rules do not allow** (a new call to a live service, a new
+command against live state) is built rules first, in two phases: the builder investigates against a
+private copy, never the live one, and STOPS with the exact calls it needs; this session opens a
+docs-only PR amending the *hard rules* setting with them; the owner merges it; then the build goes
+on under the amended rules.
+
 **When light turns out heavy** (the fix reaches a migration, the schema, a *heavy area*, or something
 the *must change together* setting pairs with it), stop and hand it to an agent, telling the owner
 what was found.
@@ -102,7 +108,8 @@ what was found.
 Two issues can run in parallel when they touch different files: before starting a second builder,
 compare the files each will touch, and the files of every open PR (`gh pr diff P --name-only`). A
 sweeping rename or move runs alone, or as a pure-rename commit first so a later rebase stays
-mechanical.
+mechanical. At most the *max parallel builds* setting run at once (default 2), builders and
+reviewers counted per build; a further approved issue waits its turn, and the owner is told.
 
 **An issue too big for one PR** is not split on the fly: propose breaking it into tickets (the
 `to-tickets` skill, then `implement-spec` to build them, where installed), or else put the split to
@@ -129,7 +136,7 @@ then run the *worktree setup* setting there. `<type>` comes from the *branch pre
 `<skill dir>/brief.md` by its absolute path, and given only what is particular to this build:
 - the issue number, the worktree path and the branch;
 - decisions already made, with a link to the issue comment that records them;
-- the *hard rules* setting, verbatim;
+- the *hard rules* setting, verbatim, and the *guarded files* setting;
 - what a parallel builder is touching, so it keeps clear.
 
 Where the builder cannot read files outside its worktree, paste brief.md's text in place of the path.
@@ -137,9 +144,13 @@ When this session builds, it follows brief.md itself.
 
 ## 5. The gate, before "ready"
 
-1. **Review until clean.** Every PR this session built is reviewed. A PR a builder agent built is
-   reviewed unless it is trivial: no new file, about 100 lines or fewer, and no decision the issue
-   had not made. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
+1. **Review, by tier.** Each build is **light** or **full**, set when it starts and raised to full
+   if review finds something serious. The *review tiers* setting says what is light; by default, a
+   change in one area of about 300 lines or fewer that reaches no hard rule, *heavy area*, stored
+   data or security. **Light:** one focused review round; this session fixes its small findings
+   itself and checks them, without another round. **Full:** review until clean. A trivial PR (no new
+   file, about 100 lines or fewer, no decision the issue had not made) that a builder agent built
+   may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
    PR number, the issue number, the worktree, and the *review extras* setting; never the builder's
    account of the work. Where the `code-review` skill is installed AND the repository is set up for
    it (its `## Agent skills` block exists), it can run beside review.md.
@@ -147,8 +158,9 @@ When this session builds, it follows brief.md itself.
    Each round: post the findings on the PR (`gh pr comment P --body-file -`), send them to whoever
    built it, and once they are fixed and pushed, have the reviewer review the new head. It is clean
    when a round finds nothing. A finding that is a decision (behaviour the issue does not define)
-   goes to the owner at once. After **three** rounds with a finding still unresolved, stop and ask
-   the owner (section 6).
+   goes to the owner at once. After **three** rounds, if a finding survives a round or each round
+   keeps finding new ones in the same area, tell the owner before the next round; they decide
+   whether it goes on (section 6).
 2. **Up to date.** If `origin/<default branch>` has moved past the branch's base
    (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
    after-merge.md section 3's rules, and push with `--force-with-lease`. The checks must run on what
@@ -185,7 +197,8 @@ The PR stays a draft through all of these, and the worktree is kept.
   failure. A flake is never explained away into "ready".
 - **The builder stalls, or stops without a PR:** read its report and the worktree. If what is left is
   light, this session finishes it; otherwise report to the owner what it learned.
-- **Review not clean after three rounds:** report each unresolved finding with the reviewer's
+- **Review not clean after three rounds** (a finding that survives, or new ones in the same area
+  each round): report each unresolved finding with the reviewer's
   evidence, the builder's answer, and what each round tried.
 
 A report of a stop uses the headings **What happened**, **Evidence**, **What it needs from you**,

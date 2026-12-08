@@ -16,6 +16,10 @@ The project's hard rules come first, exactly as you were given them. These hold 
 Scratch files go inside the worktree, deleted before committing, or in your session's own temporary
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
+Every file the *guarded files* setting names keeps its hash: check it before you start and again
+before you report. Other builds share this machine: run the tests your change needs while you work,
+and the whole *check* once at the end; never load the machine on purpose.
+
 ## Read first
 
 `gh issue view N --comments`, and in it any triage brief (a comment written for an agent to build
@@ -40,8 +44,15 @@ Stop the same way when investigation shows the issue's plan will not work as wri
   them in the PR. Nobody is there to answer. A seam that decides what a user sees is a fork: stop.
 - **Generated files** change only through the *generated files* setting's commands.
 - **Must change together:** every area the setting pairs with your change, changed in this PR.
-- **Mutation check** for every guard or rule you add: commit the change, undo the guard, record which
-  tests fail, and restore it with `git checkout -- <file>`.
+- **Mutation check** for every guard or rule you add, in a **scratch copy** of the tree (outside
+  the worktree, deleted afterwards): undo the guard there, run the tests there, and record which
+  fail. The worktree's files stay exactly as committed.
+- **Private copies of outside services** that a test starts (a database, a local AI service, a
+  daemon) run with their own home and data in a temporary directory and no outbound network, so a
+  test can never reach a live service or a paid model; the test proves the block before it relies
+  on it.
+- **Leftovers:** a test cleans up what it creates, even when it fails. Before reporting, look in the
+  temporary directory for what your runs left and remove it; list anything left elsewhere.
 - **Checks:** the *check* setting on exactly the committed tree, and each *extra test* setting the
   number of times it says.
 - **Commits** end with the *sign-off* setting's lines.
@@ -59,5 +70,5 @@ choices, gives the mutation results and the checks you ran, and ends with `Close
 ## Report back
 
 End with: the PR number and its head commit; each check you ran and its result; the mutation results;
-your engineering choices; and anything you stopped on. Your report is read as a claim: the session
+your engineering choices; the guarded files' hashes; your leftovers; and anything you stopped on. Your report is read as a claim: the session
 re-runs your checks before anything is called ready.
