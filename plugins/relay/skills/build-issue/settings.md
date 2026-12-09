@@ -18,7 +18,8 @@ the repository root.
 
 | Setting | Required | What it holds | How the skill uses it |
 | :- | :- | :- | :- |
-| **Check** | yes | The one command that must pass: lint, types, tests | Run on exactly the committed tree by the builder, and again on the pushed head before "ready" |
+| **Check** | yes | The one command that must pass: lint, types, tests | Run once by the builder on the final committed tree, once on the pushed head before "ready", and on the default branch after each merge |
+| **Quick check** | no | A fast command that type-checks and runs only the tests a change can reach | Run by builders while building and after each review fix; the *check* stands in where there is none |
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
 | **Worktree setup** | no | Commands that make a fresh worktree buildable, such as installing dependencies from the lockfile | Run once in each new worktree |
 | **Protected paths** | no | Trees something live runs from, and what alone may move them (usually the deploy) | Never built in, pulled or fast-forwarded |
@@ -50,6 +51,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 `build-issue`; from juchengquan/claude-osprey).
 
 - **Check:** `<command>`
+- **Quick check:** `<command>`
 - **Extra tests:** `<command>`, <N> runs in a row
 - **Worktree setup:** `<command>`; `<command>`
 - **Protected paths:** `<path>`: <what runs from it>; only `<deploy command>` moves it
@@ -80,6 +82,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 `build-issue`; from juchengquan/claude-osprey).
 
 - **Check:** `make check`
+- **Quick check:** `make quick` (types, and the tests of the files changed since `origin/main`)
 - **Extra tests:** `npm --prefix web test`, 3 runs in a row (the jsdom suite flakes under load)
 - **Worktree setup:** `npm ci`; `uv sync --locked`
 - **Protected paths:** `~/srv/shop`: the live site runs from it; only `make deploy` moves it
