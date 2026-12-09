@@ -10,7 +10,7 @@ merged when the owner says so. Three things are the owner's alone: approving wha
 "merge", and every deploy. This session is the orchestrator: it hands the work to builders and a
 reviewer, checks what comes back, reports, and merges on the owner's word. Builders and reviewers
 never merge. Everything here serves one promise: what reaches the owner as "ready" has passed the
-whole gate, review included, on exactly the commit that will merge.
+whole gate, review included, on exactly the head commit that will merge.
 
 The files beside this one are part of the skill; `<skill dir>` below is the directory this file was
 loaded from.
@@ -148,25 +148,44 @@ When this session builds, it follows brief.md itself.
    if review finds something serious. The *review tiers* setting says what is light; by default, a
    change in one area of about 300 lines or fewer that reaches no hard rule, *heavy area*, stored
    data or security. **Light:** one focused review round; this session fixes its small findings
-   itself and checks them, without another round. **Full:** review until clean. A trivial PR (no new
-   file, about 100 lines or fewer, no decision the issue had not made) that a builder agent built
-   may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
+   itself and checks them with the *quick check*, without another round. **Full:** review until
+   clean. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
+   that a builder agent built may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
    PR number, the issue number, the worktree, and the *review extras* setting; never the builder's
    account of the work. Where the `code-review` skill is installed AND the repository is set up for
    it (its `## Agent skills` block exists), it can run beside review.md.
 
    Each round: post the findings on the PR (`gh pr comment P --body-file -`), send them to whoever
-   built it, and once they are fixed and pushed, have the reviewer review the new head. It is clean
-   when a round finds nothing. A finding that is a decision (behaviour the issue does not define)
-   goes to the owner at once. After **three** rounds, if a finding survives a round or each round
+   built it, and once they are fixed, pass the *quick check* setting (the *check* where there is
+   none) and are pushed, have the reviewer review the new head. It is clean when a round finds
+   nothing. A finding that is a decision (behaviour the issue does not define) goes to the owner at
+   once. After **three** rounds, if a finding survives a round or each round
    keeps finding new ones in the same area, tell the owner before the next round; they decide
    whether it goes on (section 6).
-2. **Up to date.** If `origin/<default branch>` has moved past the branch's base
-   (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
-   after-merge.md section 3's rules, and push with `--force-with-lease`. The checks must run on what
-   will merge.
-3. **Re-run it yourself** on the pushed head: the *check* setting and every *extra test* setting. A
-   builder's "passes" is a claim until you have seen it pass.
+2. **Up to date.** Once review is clean: if `origin/<default branch>` has moved past the branch's
+   base (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
+   after-merge.md section 3's rules, and push with `--force-with-lease`.
+3. **Re-run it yourself**, once, on the pushed head: the *check* setting and every *extra test*
+   setting. A builder's "passes" is a claim until you have seen it pass.
+
+   **When the default branch moves again**, during this run or after it, do not rebase and re-run
+   for that alone. Go back to step 2 only when GitHub reports a conflict (anything but `MERGEABLE`
+   and `CLEAN`), or when the default branch's new commits touch a file the PR touches:
+
+   ```sh
+   git fetch -q origin
+   old=$(git merge-base HEAD origin/<default branch>)
+   comm -12 <(git diff --name-only $old origin/<default branch> | sort) \
+            <(git diff --name-only $old HEAD | sort)      # any file listed: rebase and re-run
+   ```
+
+   GitHub's `CLEAN` means only that the texts do not conflict. Two PRs that each pass alone but
+   clash together are caught by the check on the default branch after each merge
+   ([after-merge.md](after-merge.md) section 2), not by re-running here.
+
+   **A docs-only PR** (every changed file is Markdown, `.md`) needs no check run, unless the
+   project's *check* itself checks Markdown (a lint, a link check); then it runs as usual. It is
+   still reviewed by its tier.
 4. **CI.** When `gh pr checks N` lists checks, wait on `gh pr checks N --watch` for at most the
    *CI wait* setting (default 30 minutes). A failing check is a failed check (section 6); "no checks
    reported" means there is no CI to wait for.
@@ -186,7 +205,7 @@ When this session builds, it follows brief.md itself.
 
    End by saying the PR merges when the owner says "merge".
 
-The gate is done when every item above has its evidence, on the commit that will merge.
+The gate is done when every item above has its evidence, on the head commit that will merge.
 
 ## 6. When it goes wrong
 

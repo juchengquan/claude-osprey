@@ -31,9 +31,9 @@ section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding st
 
 Confirm each finding before reporting it: run it, test it, or quote the line that shows it. Change
 nothing in the worktree; scratch work, mutation checks included, goes in a scratch copy in your
-session's own temporary directory. Run the PR's own tests and *extra tests*; the full *check* is
-the orchestrator's. Every file the *guarded files* setting names keeps its hash, before and after
-your runs.
+session's own temporary directory. Run the PR's own tests, or the *quick check* setting, and the
+*extra tests*; the full *check* is the orchestrator's. Every file the *guarded files* setting names
+keeps its hash, before and after your runs.
 
 ## Report
 

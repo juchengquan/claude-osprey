@@ -15,6 +15,12 @@ All of these hold, or nothing is merged and the owner hears which one failed:
 A head that moved since the ready report means the PR changed after it was checked: it goes back
 through the gate and is reported ready again, and the owner says "merge" again.
 
+The default branch moving since the ready report is not, by itself, a reason to re-check before
+merging: the head is the same. The PR is rebased and re-checked only under the gate's rule
+(SKILL.md section 5, step 3): GitHub reports a conflict, or the default branch's new commits touch
+a file the PR touches. The check on the default branch after the merge
+([after-merge.md](after-merge.md) section 2) catches two PRs that clash only together.
+
 ## 2. Merge
 
 ```sh

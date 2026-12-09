@@ -17,8 +17,9 @@ Scratch files go inside the worktree, deleted before committing, or in your sess
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
-before you report. Other builds share this machine: run the tests your change needs while you work,
-and the whole *check* once at the end; never load the machine on purpose.
+before you report. Other builds share this machine: run the *quick check* setting while you work and
+after each review fix, and the whole *check* once, on the final commit, before handing over; never
+load the machine on purpose. Without a *quick check* setting, use the *check* throughout.
 
 ## Read first
 
@@ -53,17 +54,18 @@ Stop the same way when investigation shows the issue's plan will not work as wri
   on it.
 - **Leftovers:** a test cleans up what it creates, even when it fails. Before reporting, look in the
   temporary directory for what your runs left and remove it; list anything left elsewhere.
-- **Checks:** the *check* setting on exactly the committed tree, and each *extra test* setting the
-  number of times it says.
+- **Checks:** the *check* setting once, on exactly the final committed tree, and each *extra test*
+  setting the number of times it says. A docs-only change (every changed file is Markdown, `.md`)
+  needs no check run, unless the *check* itself checks Markdown.
 - **Commits** end with the *sign-off* setting's lines.
-- **Up to date:** before pushing for the last time, rebase onto `origin/<default branch>` if it has
-  moved, regenerate generated files rather than merging them, and run the checks again.
+- **Up to date:** before the final *check* run, rebase onto `origin/<default branch>` if it has
+  moved, and regenerate generated files rather than merging them.
 
 ## The PR
 
 Push the branch and open a DRAFT PR, or push to the existing one when you are fixing review
-findings. Its body says what each decision built, lists your engineering
-choices, gives the mutation results and the checks you ran, and ends with `Closes #N` (or
+findings; a review fix is pushed once the *quick check* passes. Its body says what each decision
+built, lists your engineering choices, gives the mutation results and the checks you ran, and ends with `Closes #N` (or
 `Part of #N`) and the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
 `@name` anywhere on GitHub.
 
