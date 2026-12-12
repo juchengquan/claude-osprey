@@ -1,7 +1,8 @@
 # "Merge #N"
 
 The owner's "merge" covers the PR as it was reported ready: the commit in the latest
-`build-issue: ready in <PR> at <commit>` comment on its issue. Nothing else is merged on it.
+`build-issue: ready in <PR> at <commit>` comment on its issue (which also names the check's
+evidence). Nothing else is merged on it.
 
 ## 1. Before merging
 

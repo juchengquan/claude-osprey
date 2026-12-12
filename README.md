@@ -52,7 +52,7 @@ you                         the agent (orchestrator)                subagents
 "file an issue for …"  ──►  questions you, writes the issue
 "approved"             ──►  claims it, worktree, brief  ──────────► builder: test first, checks, draft PR
                             review until clean  ◄──────────────────► reviewer: findings on the PR
-                            re-runs the checks, waits on CI, ready
+                            confirms the check, waits on CI, ready
 reads the report       ◄──  what it does, what was checked, decisions to confirm
 "merge"                ──►  merges exactly the commit it reported, cleans up
 "deploy and check"     ──►  deploys, shows the checks
@@ -66,8 +66,9 @@ reads the report       ◄──  what it does, what was checked, decisions to c
 - **`build-issue`**: on approval, or "run #N" for an issue that already exists, the agent claims
   the issue and builds it in a git worktree beside the repository, itself or through a background
   builder. A separate reviewer reviews the PR until it finds nothing, for up to three rounds before
-  it asks you. The agent re-runs the checks on the pushed commit, waits on CI, and reports the PR
-  ready: merge-ready as it stands. On **"merge"** it merges exactly that commit (GitHub refuses if
+  it asks you. The agent confirms the checks on the pushed commit (reading the builder's green run
+  where the project records one), waits on CI, and reports the PR ready: merge-ready as it stands.
+  On **"merge"** it merges exactly that commit (GitHub refuses if
   the branch moved), cleans up, and rebases PRs stacked on it. **"What's in flight?"** lists each
   build; **"deploy and check"** deploys and shows the checks.
 
