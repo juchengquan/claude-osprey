@@ -18,7 +18,7 @@ the repository root.
 
 | Setting | Required | What it holds | How the skill uses it |
 | :- | :- | :- | :- |
-| **Check** | yes | The one command that must pass: lint, types, tests | Run once by the builder after review is clean, on the reviewed head, and on the default branch after each merge; the gate confirms that run rather than repeating it |
+| **Check** | yes | The one command that must pass: lint, types, tests | Run once by the builder after review is clean, on the reviewed head (for a light build, the head carrying its fixes), and on the default branch after each merge, through *Heavy checks* where set; the gate confirms that run rather than repeating it |
 | **Quick check** | no | A fast command that type-checks and runs only the tests a change can reach | Run by builders while building and after each review fix; the *check* stands in where there is none |
 | **Heavy checks** | no | A wrapper every *check*, *quick check* and *extra test* run goes through, such as a machine-wide queue: `bun run check:queue "<label>"` | Prefixed to each such run by builders, reviewers and the gate; without one, they run directly |
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
@@ -30,7 +30,7 @@ the repository root.
 | **Hard rules** | no | Rules quoted verbatim in every brief, such as services and databases a builder may not write to | Pasted word for word into the brief, ahead of the skill's own rules |
 | **Branch prefixes** | no | The allowed `<type>` prefixes of branch names | Defaults to `feat`, `fix`, `refactor`, `docs`, `chore` |
 | **Review tiers** | no | What makes a build light (one review round) rather than full (review until clean) | Set when a build starts; defaults to one area, about 300 lines or fewer, no hard rule, heavy area, stored data or security |
-| **Max parallel builds** | no | How many builds may run at once | Defaults to 2; a build holds its slot until its final check is green, and a further approved issue waits |
+| **Max parallel builds** | no | How many builds may run at once | Defaults to 2; a build holds its slot until its final check is green, or until it stops, fails or merges, and a further approved issue waits |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the second agent at the gate when the condition holds |
 | **CI wait** | no | How long to wait for the PR's CI checks | Waited on before "ready" when the PR has checks; defaults to 30 minutes |

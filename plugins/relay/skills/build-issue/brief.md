@@ -19,10 +19,11 @@ directory; never a shared `/tmp`, where another build's files sit beside yours.
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
 before you report. Other builds share this machine: run the *quick check* setting while you build
 and after each review fix, and the whole *check* once, after the review is clean, on the reviewed
-head; never load the machine on purpose. Every such run goes through the *heavy checks* setting
+head (for a light build, the head that carries its fixes); never load the machine on purpose. Every such run goes through the *heavy checks* setting
 where there is one, and the *extra tests* run in the same heavy ticket as the *check*. Until the
-review is clean the *quick check* is what proves the tree, so the *check* never runs on code the
-review may still change. Without a *quick check* setting, use the *check* throughout.
+review is clean the *quick check* is what proves the tree, so where there is one the *check* never
+runs on code the review may still change. Without a *quick check* setting, use the *check*
+throughout.
 
 ## Read first
 

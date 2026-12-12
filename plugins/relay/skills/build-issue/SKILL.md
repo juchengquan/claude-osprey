@@ -109,7 +109,8 @@ Two issues can run in parallel when they touch different files: before starting 
 compare the files each will touch, and the files of every open PR (`gh pr diff P --name-only`). A
 sweeping rename or move runs alone, or as a pure-rename commit first so a later rebase stays
 mechanical. At most the *max parallel builds* setting run at once (default 2), builders and
-reviewers counted per build; a further approved issue waits its turn, and the owner is told.
+reviewers counted per build. A build holds its slot until its final check is green, or until it
+stops, fails or merges; a further approved issue waits its turn, and the owner is told.
 
 **An issue too big for one PR** is not split on the fly: propose breaking it into tickets (the
 `to-tickets` skill, then `implement-spec` to build them, where installed), or else put the split to
@@ -148,8 +149,8 @@ When this session builds, it follows brief.md itself.
    if review finds something serious. The *review tiers* setting says what is light; by default, a
    change in one area of about 300 lines or fewer that reaches no hard rule, *heavy area*, stored
    data or security. **Light:** one focused review round; this session fixes its small findings
-   itself and checks them with the *quick check*, without another round. **Full:** review until
-   clean. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
+   itself and checks them with the *quick check*, without another round, and that head counts as
+   the reviewed head. **Full:** review until clean. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
    that a builder agent built may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
    PR number, the issue number, the worktree, and the *review extras* setting; never the builder's
    account of the work. Where the `code-review` skill is installed AND the repository is set up for
@@ -158,7 +159,8 @@ When this session builds, it follows brief.md itself.
    Each round: post the findings on the PR (`gh pr comment P --body-file -`), send them to whoever
    built it, and once they are fixed, pass the *quick check* setting (the *check* where there is
    none) and are pushed, have the reviewer review the new head. It is clean when a round finds
-   nothing. A finding that is a decision (behaviour the issue does not define) goes to the owner at
+   nothing or, for a light build, when its one round's findings are fixed and the *quick check*
+   passes. A finding that is a decision (behaviour the issue does not define) goes to the owner at
    once. After **three** rounds, if a finding survives a round or each round
    keeps finding new ones in the same area, tell the owner before the next round; they decide
    whether it goes on (section 6).
@@ -166,15 +168,18 @@ When this session builds, it follows brief.md itself.
    base (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
    after-merge.md section 3's rules, and push with `--force-with-lease`.
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
-   must have passed on exactly this head. Where the project records one green run per commit, a
-   green record naming the pushed sha (for example the builder's, from its run after review was
-   clean) is that evidence: read it, and run the *check* yourself only when there is no record or
-   it names another sha. The builder's final run comes after the review, so when no record names
-   this head yet, resume whoever built it for that one run (it is new work only where the review
-   changed the tree), or run it yourself when this session built it. Where the project records
-   nothing, run it yourself, once. Either way run the tests the diff reaches, however small the
-   check: a builder's "passes" is a claim until you have seen it pass. Carry the evidence into the
-   ready comment (item 5).
+   must have passed on exactly this head. A builder's "passes" is a claim until you have
+   confirmed it; run the tests the diff reaches either way.
+
+   - **The project records one green run per commit, and a record names this head:** read it; that
+     is the evidence. Run the *check* again only when the record fails or is missing.
+   - **It records runs, and none names this head:** the builder's final run comes after the
+     review, so resume whoever built it for that one run (it is new work only where the review
+     changed the tree); when this session built the PR, run it here.
+   - **It records nothing:** run the *check* yourself, once.
+   - **The PR is docs-only** (the exemption below): no run is needed; say so.
+
+   Carry what you saw into the ready comment (item 5).
 
    **When the default branch moves again**, during this run or after it, do not rebase and re-run
    for that alone. Go back to step 2 only when GitHub reports a conflict (anything but `MERGEABLE`
@@ -201,7 +206,8 @@ When this session builds, it follows brief.md itself.
    and `CLEAN` (poll while it reads `UNKNOWN`), and comment
    `build-issue: ready in <PR> at <head commit>; check green <where>` on the issue: the merge is
    pinned to that commit, and `<where>` names the evidence from item 3 (a log or record path, or
-   `run by this session`).
+   `run by this session`). A docs-only PR, which item 3 exempts from a run, says
+   `check not run (docs-only)`.
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found

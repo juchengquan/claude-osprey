@@ -31,7 +31,8 @@ exists: the worktree (`git worktree remove <path>`), the local branch (`git bran
 the remote branch (`git push -q origin --delete <branch>`). Say which of them were already gone.
 
 **Then check the default branch.** Run the *check* setting once on the default branch at the merge
-commit, in a scratch worktree beside the repository, never a *protected path*:
+commit, through *Heavy checks* where the setting is present, in a scratch worktree beside the
+repository, never a *protected path*:
 
 ```sh
 git worktree add -q --detach ../<repo>-main-<short> <merge commit>
