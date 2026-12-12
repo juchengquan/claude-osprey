@@ -165,8 +165,16 @@ When this session builds, it follows brief.md itself.
 2. **Up to date.** Once review is clean: if `origin/<default branch>` has moved past the branch's
    base (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
    after-merge.md section 3's rules, and push with `--force-with-lease`.
-3. **Re-run it yourself**, once, on the pushed head: the *check* setting and every *extra test*
-   setting. A builder's "passes" is a claim until you have seen it pass.
+3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
+   must have passed on exactly this head. Where the project records one green run per commit, a
+   green record naming the pushed sha (for example the builder's, from its run after review was
+   clean) is that evidence: read it, and run the *check* yourself only when there is no record or
+   it names another sha. The builder's final run comes after the review, so when no record names
+   this head yet, resume whoever built it for that one run (it is new work only where the review
+   changed the tree), or run it yourself when this session built it. Where the project records
+   nothing, run it yourself, once. Either way run the tests the diff reaches, however small the
+   check: a builder's "passes" is a claim until you have seen it pass. Carry the evidence into the
+   ready comment (item 5).
 
    **When the default branch moves again**, during this run or after it, do not rebase and re-run
    for that alone. Go back to step 2 only when GitHub reports a conflict (anything but `MERGEABLE`
@@ -191,7 +199,9 @@ When this session builds, it follows brief.md itself.
    reported" means there is no CI to wait for.
 5. `gh pr ready N`, then confirm `gh pr view N --json mergeable,mergeStateStatus` reads `MERGEABLE`
    and `CLEAN` (poll while it reads `UNKNOWN`), and comment
-   `build-issue: ready in <PR> at <head commit>` on the issue: the merge is pinned to that commit.
+   `build-issue: ready in <PR> at <head commit>; check green <where>` on the issue: the merge is
+   pinned to that commit, and `<where>` names the evidence from item 3 (a log or record path, or
+   `run by this session`).
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found

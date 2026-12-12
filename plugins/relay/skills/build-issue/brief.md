@@ -17,9 +17,12 @@ Scratch files go inside the worktree, deleted before committing, or in your sess
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
-before you report. Other builds share this machine: run the *quick check* setting while you work and
-after each review fix, and the whole *check* once, on the final commit, before handing over; never
-load the machine on purpose. Without a *quick check* setting, use the *check* throughout.
+before you report. Other builds share this machine: run the *quick check* setting while you build
+and after each review fix, and the whole *check* once, after the review is clean, on the reviewed
+head; never load the machine on purpose. Every such run goes through the *heavy checks* setting
+where there is one, and the *extra tests* run in the same heavy ticket as the *check*. Until the
+review is clean the *quick check* is what proves the tree, so the *check* never runs on code the
+review may still change. Without a *quick check* setting, use the *check* throughout.
 
 ## Read first
 
@@ -47,16 +50,18 @@ Stop the same way when investigation shows the issue's plan will not work as wri
 - **Must change together:** every area the setting pairs with your change, changed in this PR.
 - **Mutation check** for every guard or rule you add, in a **scratch copy** of the tree (outside
   the worktree, deleted afterwards): undo the guard there, run the tests there, and record which
-  fail. The worktree's files stay exactly as committed.
+  fail. The worktree's files stay exactly as committed. A run naming more than one test file goes
+  through the *heavy checks* setting where there is one, as building checks do.
 - **Private copies of outside services** that a test starts (a database, a local AI service, a
   daemon) run with their own home and data in a temporary directory and no outbound network, so a
   test can never reach a live service or a paid model; the test proves the block before it relies
   on it.
 - **Leftovers:** a test cleans up what it creates, even when it fails. Before reporting, look in the
   temporary directory for what your runs left and remove it; list anything left elsewhere.
-- **Checks:** the *check* setting once, on exactly the final committed tree, and each *extra test*
-  setting the number of times it says. A docs-only change (every changed file is Markdown, `.md`)
-  needs no check run, unless the *check* itself checks Markdown.
+- **Checks:** the *quick check* through the build and after each review fix; then, once the review
+  is clean, the *check* setting once on exactly that committed tree, and each *extra test* setting
+  the number of times it says, in the same heavy ticket. A docs-only change (every changed file is
+  Markdown, `.md`) needs no check run, unless the *check* itself checks Markdown.
 - **Commits** end with the *sign-off* setting's lines.
 - **Up to date:** before the final *check* run, rebase onto `origin/<default branch>` if it has
   moved, and regenerate generated files rather than merging them.
@@ -71,6 +76,7 @@ built, lists your engineering choices, gives the mutation results and the checks
 
 ## Report back
 
-End with: the PR number and its head commit; each check you ran and its result; the mutation results;
+End with: the PR number and its head commit; each check you ran and its result, with the sha the
+*check* ran on and its log path (or the project's check record path); the mutation results;
 your engineering choices; the guarded files' hashes; your leftovers; and anything you stopped on. Your report is read as a claim: the session
-re-runs your checks before anything is called ready.
+confirms your checks on the pushed head before anything is called ready.
