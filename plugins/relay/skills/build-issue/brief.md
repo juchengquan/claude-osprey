@@ -17,14 +17,15 @@ Scratch files go inside the worktree, deleted before committing, or in your sess
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
-before you report. Other builds share this machine: run the *quick check* setting while you build
-and after each review fix, and the whole *check* once, after the review is clean, on the reviewed
-head (for a light build, the head that carries its fixes), where the project records its runs (else
-the gate runs it on the pushed head); never load the machine on purpose. Every such run goes through the *heavy checks* setting
-where there is one, and the *extra tests* run in the same heavy ticket as the *check*. Until the
-review is clean the *quick check* is what proves the tree, so where there is one the *check* never
-runs on code the review may still change. Without a *quick check* setting, use the *check*
-throughout.
+before you report. Other builds share this machine: run the tests of what you change, one file at a
+time, as you work, and the *quick check* before handing over and after each review fix. Once the
+review is clean, run the whole *check* once on the reviewed head (for a light build, the head that
+carries its fixes), where the project records its runs (else the gate runs it on the pushed head),
+with the *extra tests* in the same heavy ticket. Every run of the *check*, the *quick check* and the
+*extra tests* goes through the *heavy checks* setting where there is one; a per-file test run goes
+direct. Until the review is clean the *quick check* is what proves the tree, so where there is one
+the *check* never runs on code the review may still change; without one, use the *check* throughout.
+Never load the machine on purpose.
 
 ## Read first
 
@@ -60,10 +61,11 @@ Stop the same way when investigation shows the issue's plan will not work as wri
   on it.
 - **Leftovers:** a test cleans up what it creates, even when it fails. Before reporting, look in the
   temporary directory for what your runs left and remove it; list anything left elsewhere.
-- **Checks:** the *quick check* through the build and after each review fix; then, once the review
-  is clean, the *check* setting once on exactly that committed tree, and each *extra test* setting
-  the number of times it says, in the same heavy ticket. A docs-only change (every changed file is
-  Markdown, `.md`) needs no check run, unless the *check* itself checks Markdown.
+- **Checks:** the tests of what you change, one file at a time, as you work; the *quick check* before
+  handing over and after each review fix; then, once the review is clean, the *check* setting once
+  on exactly that committed tree, and each *extra test* setting the number of times it says, in the
+  same heavy ticket. A docs-only change (every changed file is Markdown, `.md`) needs no check run,
+  unless the *check* itself checks Markdown.
 - **Commits** end with the *sign-off* setting's lines.
 - **Up to date:** before the final *check* run, rebase onto `origin/<default branch>` if it has
   moved, and regenerate generated files rather than merging them.
