@@ -31,7 +31,8 @@ exists: the worktree (`git worktree remove <path>`), the local branch (`git bran
 the remote branch (`git push -q origin --delete <branch>`). Say which of them were already gone.
 
 **Then check the default branch.** Run the *check* setting once on the default branch at the merge
-commit, in a scratch worktree beside the repository, never a *protected path*:
+commit, through *Heavy checks* where the setting is present, in a scratch worktree beside the
+repository, never a *protected path*:
 
 ```sh
 git worktree add -q --detach ../<repo>-main-<short> <merge commit>
@@ -57,7 +58,8 @@ Rebase each in its own worktree: `git rebase origin/<default branch>`, or
 source conflicts by reading both sides; a generated file is never hand-merged: regenerate it with the
 *generated files* setting's command and commit that. Then:
 
-1. the gate's re-run (SKILL.md section 5, step 3) on the rebased head;
+1. the gate's check on the rebased head (SKILL.md section 5, step 3): a record or run that names
+   the rebased sha;
 2. `git push --force-with-lease`;
 3. `gh pr edit P --base <default branch>` when its base branch is gone;
 4. a note of the rebase in the PR body.
