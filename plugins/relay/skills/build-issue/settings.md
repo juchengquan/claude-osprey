@@ -18,7 +18,7 @@ the repository root.
 
 | Setting | Required | What it holds | How the skill uses it |
 | :- | :- | :- | :- |
-| **Check** | yes | The one command that must pass: lint, types, tests | Run once by the builder after review is clean, on the reviewed head (for a light build, the head carrying its fixes), and on the default branch after each merge, through *Heavy checks* where set; the gate confirms that run rather than repeating it |
+| **Check** | yes | The one command that must pass: lint, types, tests | Run once after review is clean, on the reviewed head (for a light build, the head carrying its fixes), through *Heavy checks* where set: by the builder where the project records its runs, else by the gate once on the pushed head. Run once more on the default branch after each merge. The gate confirms a recorded run rather than repeating it |
 | **Quick check** | no | A fast command that type-checks and runs only the tests a change can reach | Run by builders while building and after each review fix; the *check* stands in where there is none |
 | **Heavy checks** | no | A wrapper every *check*, *quick check* and *extra test* run goes through, such as a machine-wide queue: `bun run check:queue "<label>"` | Prefixed to each such run by builders, reviewers and the gate; without one, they run directly |
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |

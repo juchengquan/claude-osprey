@@ -171,8 +171,9 @@ When this session builds, it follows brief.md itself.
    must have passed on exactly this head. A builder's "passes" is a claim until you have
    confirmed it; run the tests the diff reaches either way.
 
-   - **The project records one green run per commit, and a record names this head:** read it; that
-     is the evidence. Run the *check* again only when the record fails or is missing.
+   - **The project records one green run per commit, and a record names this head:** read it; green
+     is the evidence. A red record is a failed check on the pushed head (section 6); an unreadable
+     one is treated as absent.
    - **It records runs, and none names this head:** the builder's final run comes after the
      review, so resume whoever built it for that one run (it is new work only where the review
      changed the tree); when this session built the PR, run it here.
