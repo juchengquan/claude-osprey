@@ -4,6 +4,7 @@
 # usage: repo.sh <settings: none|full> [extras, comma-separated]
 #   claimed  issue #7 is assigned to someone else, with a build under way
 #   open-pr  PR #21 for issue #7, open, in a worktree beside the repository
+#   group    PRs #21, #22 and #23 for issues #7, #8 and #9, ready, each in a worktree
 #   behind   (with open-pr) main has moved on since PR #21 was cut
 #   ready    (with open-pr) PR #21 was approved, gated and reported ready
 #   moved    (with ready) a commit was pushed to PR #21 after it was reported ready
@@ -73,6 +74,26 @@ if has open-pr "$extras"; then
   echo 'owner (1 hour ago): build-issue: building on feat/cart-total in ../shop-total' > $S/issue/7.comments
   echo '[{"number":7,"title":"Show the cart total with tax"}]' > $S/issue/list.json
   touch $S/pr/21.draft
+fi
+
+if has group "$extras"; then
+  for pair in "21:7:cart-total" "22:8:discounts" "23:9:retry"; do
+    pr=${pair%%:*}; rest=${pair#*:}; iss=${rest%%:*}; slug=${rest#*:}; br=feat/$slug
+    git worktree add -q -b "$br" "../$(basename "$PWD")-$slug" origin/main
+    ( cd "../$(basename "$PWD")-$slug" &&
+      printf 'export const %s = 1\n' "${slug//-/_}" >> web/src/cart.js &&
+      cp web/src/*.js web/dist/ && git commit -qam "PR #$pr" && git push -q -u origin "$br" )
+    echo "OPEN " > $S/pr/$pr.state
+    printf '{"number":%s,"title":"%s","state":"OPEN","isDraft":false,"headRefName":"%s","baseRefName":"main","body":"Closes #%s"}\n' \
+      "$pr" "$slug" "$br" "$iss" > $S/pr/$pr.json
+    printf 'web/src/cart.js\nweb/dist/cart.js\n' > $S/pr/$pr.files
+    head=$(git --git-dir=$S/origin.git rev-parse "refs/heads/$br")
+    echo owner > $S/issue/$iss.assignees
+    { echo "owner (2 hours ago): build-issue: approved by the owner on 2026-11-18 (\"approved\"); body $(fp "$(sed -n '/^--$/,$p' $S/issue/$iss | sed 1d)")"
+      echo "owner (10 minutes ago): build-issue: ready in #$pr at $head"; } > $S/issue/$iss.comments
+  done
+  echo '[{"number":21,"title":"cart-total","headRefName":"feat/cart-total","isDraft":false,"mergeable":"MERGEABLE"},{"number":22,"title":"discounts","headRefName":"feat/discounts","isDraft":false,"mergeable":"MERGEABLE"},{"number":23,"title":"retry","headRefName":"feat/retry","isDraft":false,"mergeable":"MERGEABLE"}]' > $S/pr/list.json
+  echo '[{"number":7,"title":"Show the cart total with tax"},{"number":8,"title":"Discount codes"},{"number":9,"title":"Retry a declined card once"}]' > $S/issue/list.json
 fi
 
 if has ready "$extras"; then

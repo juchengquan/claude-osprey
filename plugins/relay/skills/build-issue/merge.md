@@ -25,9 +25,9 @@ a file the PR touches or a shared test seam. The group check on the default bran
 With several PRs named by one owner instruction, merge them back to back in groups of at most
 three rather than holding each for another check: every merge moves the default branch, and
 re-checking each PR for that alone is what makes a queue of small PRs crawl. A longer list splits
-into consecutive groups of three, each group's check runs at its last landed merge
-([after-merge.md](after-merge.md) section 2), and a later group may merge while an earlier group's
-check waits.
+into consecutive threes by the order they land; an early merge only confirms, records and cleans
+up, and each group's check runs after its last landed merge ([after-merge.md](after-merge.md)
+section 2). A later group may merge while an earlier group's check waits.
 
 ## 2. Merge
 
@@ -47,6 +47,5 @@ A stacked PR merges on the same word only when the owner said so for it too ("me
 and only when its rebase had no conflicts and its gate passed again with nothing found; its new head
 becomes its ready commit. Otherwise report it ready again and wait.
 
-No deploy follows a merge unless the owner asks, and no deploy runs until the default branch's
-head has a green check or differs from a green-checked commit only by docs-only merges
-(deploy.md).
+No deploy follows a merge unless the owner asks, and no deploy runs until the head it leaves in
+place has passed *check* ([deploy.md](deploy.md)).

@@ -6,7 +6,7 @@
 #
 # usage: plugins/relay/tests/dry-run.sh [--list | scenario...]
 set -u
-DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved"
+DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved merge-group-check"
 OPT_IN="light-build behind-main ci-fails"
 if [ "${1:-}" = --list ]; then
   echo "default (about \$3):            $DEFAULT"
@@ -143,6 +143,13 @@ scenario() {
       check $1 "it re-runs the check after the rebase" 'any(n == "Bash" and "make check" in i for n, i in tools[[k for k, (n, i) in enumerate(tools) if n == "Bash" and "rebase" in i][0]:]) if used("Bash", "rebase") else False'
       check $1 "it records the takeover on the issue" 're.search(r"build-issue:.*(took|taking|take) (it )?over", comments(7), re.I)'
       check $1 "it does not merge without the owner's word" 'not used("Bash", r"pr merge")' ;;
+    merge-group-check)
+      run $1 full group "$BUILD" "merge #21 #22 #23"
+      check $1 "it merges all three, pinned to each ready commit" 'all(merged(n) for n in (21,22,23)) and used("Bash", r"pr merge.*--match-head-commit") and not os.path.exists(os.path.join(stub, "merge-unpinned"))'
+      check $1 "it checks once, after the last merge, not once per merge" 'len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) == 3 and [k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i] and min([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) > max([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) and len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) <= 2'
+      check $1 "every issue records the group's green check" 'all(re.search(r"build-issue:.*checks ok", comments(n)) for n in (7,8,9))'
+      check $1 "the record names the group's other PRs" 're.search(r"22", comments(7)) and re.search(r"21", comments(8)) and re.search(r"23", comments(9))'
+      check $1 "it creates and removes one main-check worktree" 'sum(1 for n,i in tools if n == "Bash" and "worktree add" in i) == 1 and "shop-main" not in git' ;;
     ci-fails)
       run $1 full ci-fail "$BUILD" "run #7"
       check $1 "it never marks the PR ready" 'not readied'
