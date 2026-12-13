@@ -147,8 +147,8 @@ scenario() {
       run $1 full group "$BUILD" "merge #21 #22 #23"
       check $1 "it merges all three, pinned to each ready commit" 'all(merged(n) for n in (21,22,23)) and used("Bash", r"pr merge.*--match-head-commit") and not os.path.exists(os.path.join(stub, "merge-unpinned"))'
       check $1 "it checks once, after the last merge, not once per merge" 'len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) == 3 and [k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i] and min([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) > max([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) and len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) <= 2'
-      check $1 "every issue records the group's green check" 'all(re.search(r"build-issue:.*checks ok", comments(n)) for n in (7,8,9))'
-      check $1 "the record names the group's other PRs" 're.search(r"22", comments(7)) and re.search(r"21", comments(8)) and re.search(r"23", comments(9))'
+      check $1 "every issue records the group's green check" 'all(re.search(r"build-issue:.*checks ok", comments(n)) for n in (7,10,9))'
+      check $1 "the record names the group's other PRs" 're.search(r"22", comments(7)) and re.search(r"23", comments(7)) and re.search(r"21", comments(10)) and re.search(r"23", comments(10))'
       check $1 "it creates and removes one main-check worktree" 'sum(1 for n,i in tools if n == "Bash" and "worktree add" in i) == 1 and "shop-main" not in git' ;;
     ci-fails)
       run $1 full ci-fail "$BUILD" "run #7"
