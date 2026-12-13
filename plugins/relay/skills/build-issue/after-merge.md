@@ -34,8 +34,8 @@ the remote branch (`git push -q origin --delete <branch>`). Say which of them we
 one instruction from the owner names ("merge #A and #B", "merge all"), or the PRs one "merged"
 message reports, taken in the order given and split into consecutive threes by the order they land;
 PRs from separate instructions start separate groups. Land a group's merges in order, and let an
-early merge only confirm, record and clean up: the group's check and its result record happen once,
-after the group's last landed merge. A later group may merge while an earlier group's check waits
+early merge only confirm, record its own merge and clean up: the group's check and its result
+record happen once, after the group's last landed merge. A later group may merge while an earlier group's check waits
 or runs. Before recording anything, read `gh pr view <pr> --json state,mergeCommit` for every PR in
 the group and keep only those whose state is `MERGED` and whose merge commit is an ancestor of the
 default branch; a group with no landed merge records nothing. A PR that did not merge (a conflict,
@@ -58,28 +58,30 @@ parent, `<first merge>^1`) through the group's last landing is Markdown (`.md`) 
 checks Markdown: the group is docs-only.
 
 A group check that did not run is not red: a run that never started, was stopped, or ended at the
-project's queue wait-out code (flock: exit 3) is recorded as not run, reported to the owner, and
-holds every deploy until a later green check covers the head.
+*heavy checks* queue's wait-out code (flock: exit 3; a check that ran and failed is red whatever
+its code) is recorded as not run, reported to the owner, and holds every deploy until a later green
+check covers the head.
 
 A red group check is reported to the owner at once and re-run once as a whole: a flake is not a
 culprit; the project's re-run after a failure at load 10 or more is this same single re-run. If it
 runs red again, stop merging and walk the default branch forward from the pre-group head through
 the checked commit, re-checking every commit that landed, whoever merged it; a docs-only commit is
-skipped unless the *check* checks Markdown. Check the pre-group head too: red or unchecked there
-means the failure predates the group, and the report says so. A re-check that fails is itself
-re-run once before it counts red; one that did not run stops the walk and is recorded as above.
-The first red commit is the first red on main: it may be one of the group's merges, a commit
-someone else landed in between, or the second of a pair that each pass alone. The failed record
-names it and every commit from the pre-group head through it; a completed walk adds one more
-`build-issue:` line naming the first red. Never call one PR the culprit when two merges are needed
-to fail, and the owner decides what to revert. A later green check at a commit containing the red
-supersedes it: record that green on the issues, and it becomes their latest word.
+skipped unless the *check* checks Markdown. Check the pre-group head too: red there means the
+failure predates the group; unchecked there is reported as unknown, not as a group failure. A
+re-check that fails is itself re-run once before it counts red; one that did not run stops the walk
+and is recorded as above. The first red commit is the first red on main: it may be one of the
+group's merges, a commit someone else landed in between, or the second of a pair that each pass
+alone. Never call one PR the culprit when two merges are needed to fail, and the owner decides what
+to revert. The red record is posted once the outcome is known — after the single re-run, and after
+the walk when it ran — naming the first red when there is one. A later green check at a commit
+containing the red supersedes it: record that green on the issues, and it becomes their latest
+word.
 
 Record the result on every issue in the group, in merge order, as that issue's latest
 `build-issue:` line — exactly one of these, with the group's commits whenever it has more than one:
 
 - `build-issue: merged in PR <p> as <sha_i>; main at <last commit> checks ok (record <path>, log <path>); group from <first commit> through <last commit>, in order: PR <a> (issue <i>) <shaA>, PR <b> (issue <j>) <shaB>, …; <sha_i> is this issue's merge`
-- `build-issue: merged in PR <p> as <sha_i>; main at <last commit> checks fails — <what> (log <path>); group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge`
+- `build-issue: merged in PR <p> as <sha_i>; main at <last commit> checks fails at <first red> — <what> (log <path>); group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge` (without `at <first red>` when the walk named none)
 - `build-issue: merged in PR <p> as <sha_i>; main check at <last commit> not run (<why>); group unchecked; group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge`
 - `build-issue: merged in PR <p> as <sha_i>; docs-only group at <last commit>, no main check; group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge`
 

@@ -34,7 +34,7 @@ the repository root.
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the second agent at the gate when the condition holds |
 | **CI wait** | no | How long to wait for the PR's CI checks | Waited on before "ready" when the PR has checks; defaults to 30 minutes |
-| **Deploy** | no | The tree to deploy from, the deploy command, and the post-deploy checks to show | Used only on "deploy and check"; without it there is nothing to deploy |
+| **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Used only on "deploy and check"; without it there is nothing to deploy |
 | **Approval label** | no | The label that marks an issue approved for building | Added on approval; defaults to `ready-for-agent` (the name the `triage` skill uses) |
 | **Issue template** | no | The headings an issue in this project has, or a path to a template | `file-issue` writes to it; defaults to its own template |
 | **Sign-off** | no | Lines that end every commit message and PR body | Appended as given |

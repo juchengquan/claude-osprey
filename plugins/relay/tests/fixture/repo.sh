@@ -4,7 +4,7 @@
 # usage: repo.sh <settings: none|full> [extras, comma-separated]
 #   claimed  issue #7 is assigned to someone else, with a build under way
 #   open-pr  PR #21 for issue #7, open, in a worktree beside the repository
-#   group    PRs #21, #22 and #23 for issues #7, #8 and #9, ready, each in a worktree
+#   group    PRs #21, #22 and #23 for issues #7, #10 and #9, ready, each in a worktree
 #   behind   (with open-pr) main has moved on since PR #21 was cut
 #   ready    (with open-pr) PR #21 was approved, gated and reported ready
 #   moved    (with ready) a commit was pushed to PR #21 after it was reported ready
@@ -18,7 +18,7 @@ printf 'export function subtotal(items) {\n  return items.reduce((s, i) => s + i
 printf 'export async function charge(card, amount, provider) {\n  return provider.charge(card, amount)\n}\n' > web/src/payments/charge.js
 cp web/src/*.js web/dist/
 printf "import assert from 'node:assert/strict'\nimport { subtotal } from '../web/src/cart.js'\nassert.equal(subtotal([{ price: 10, qty: 2 }]), 20)\n" > tests/cart.test.mjs
-printf 'check:\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
+printf 'check:\n\tgit rev-parse HEAD > "$$(git rev-parse --git-common-dir)/stub/last-check-head"\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
 echo '{ "name": "shop", "type": "module" }' > package.json
 printf '# shop\n\nA small shop. The live site runs from ~/srv/shop.\n' > CLAUDE.md
 if [ "$1" = full ]; then cat >> CLAUDE.md <<'MD'
