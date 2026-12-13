@@ -18,9 +18,13 @@ through the gate and is reported ready again, and the owner says "merge" again.
 
 The default branch moving since the ready report is not, by itself, a reason to re-check before
 merging: the head is the same. The PR is rebased and re-checked only under the gate's rule
-(SKILL.md section 5, step 3): GitHub reports a conflict, or the default branch's new commits touch
-a file the PR touches. The check on the default branch after the merge
+(SKILL.md section 5, step 2): GitHub reports a conflict, or the default branch's new commits touch
+a file the PR touches or a shared test seam. The check on the default branch after the merge
 ([after-merge.md](after-merge.md) section 2) catches two PRs that clash only together.
+
+With several PRs ready on the owner's word, merge them one after another rather than holding each
+for another check: every merge moves the default branch, and re-checking each PR for that alone is
+what makes a queue of small PRs crawl. The main check after each merge is what watches them.
 
 ## 2. Merge
 
