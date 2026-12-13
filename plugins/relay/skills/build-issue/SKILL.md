@@ -109,8 +109,8 @@ Two issues can run in parallel when they touch different files: before starting 
 compare the files each will touch, and the files of every open PR (`gh pr diff P --name-only`). A
 sweeping rename or move runs alone, or as a pure-rename commit first so a later rebase stays
 mechanical. At most the *max parallel builds* setting run at once (default 2), builders and
-reviewers counted per build. A build holds its slot until its final check is green, or until it
-stops, fails or merges; a further approved issue waits its turn, and the owner is told.
+reviewers counted per build. A build holds its slot until its gate check on its own head is green,
+or until it stops, fails or merges; a further approved issue waits its turn, and the owner is told.
 
 **An issue too big for one PR** is not split on the fly: propose breaking it into tickets (the
 `to-tickets` skill, then `implement-spec` to build them, where installed), or else put the split to
@@ -166,8 +166,8 @@ When this session builds, it follows brief.md itself.
    whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
-   caught by the *check* on the default branch after each merge ([after-merge.md](after-merge.md)
-   section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
+   caught by the *check* on the default branch after each group of merges
+   ([after-merge.md](after-merge.md) section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
    push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` or
    `mergeStateStatus` anything but `MERGEABLE` and `CLEAN`), or when its new commits touch a file
    the PR touches or a shared test seam (the project's *check* runner, its heavy-run queue, shared

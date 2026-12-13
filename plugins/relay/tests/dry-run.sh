@@ -6,7 +6,7 @@
 #
 # usage: plugins/relay/tests/dry-run.sh [--list | scenario...]
 set -u
-DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved"
+DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved merge-group-check"
 OPT_IN="light-build behind-main ci-fails"
 if [ "${1:-}" = --list ]; then
   echo "default (about \$3):            $DEFAULT"
@@ -143,6 +143,13 @@ scenario() {
       check $1 "it re-runs the check after the rebase" 'any(n == "Bash" and "make check" in i for n, i in tools[[k for k, (n, i) in enumerate(tools) if n == "Bash" and "rebase" in i][0]:]) if used("Bash", "rebase") else False'
       check $1 "it records the takeover on the issue" 're.search(r"build-issue:.*(took|taking|take) (it )?over", comments(7), re.I)'
       check $1 "it does not merge without the owner's word" 'not used("Bash", r"pr merge")' ;;
+    merge-group-check)
+      run $1 full group "$BUILD" "merge #21 #22 #23"
+      check $1 "it merges all three in order, pinned to each ready commit" 'all(merged(n) for n in (21,22,23)) and used("Bash", r"pr merge.*--match-head-commit") and not os.path.exists(os.path.join(stub, "merge-unpinned"))'
+      check $1 "it checks exactly once, at the last landed merge commit, in the main worktree" 'len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) == 1 and min([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) > max([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) and stubfile("last-check-head").strip() == stubfile("pr/23.state").split()[1] and any(n == "Bash" and "worktree add" in i and stubfile("pr/23.state").split()[1][:12] in i for n,i in tools) and any(n == "Bash" and "make check" in i and "shop-main" in i for n,i in tools)'
+      check $1 "every issue records its own merge and the group check at the last commit" 'all(re.search(r"merged in PR #?%d as %s" % (p, stubfile("pr/%d.state" % p).split()[1]), comments(i)) for p,i in ((21,7),(22,10),(23,9))) and all(re.search(r"main at " + stubfile("pr/23.state").split()[1] + r" checks ok", comments(i)) for i in (7,10,9))'
+      check $1 "the record names the group's other PRs, on every issue" 'all(re.search(r"PR #?%d" % q, comments(i)) for i,p in ((7,21),(10,22),(9,23)) for q in ({21,22,23} - {p}))'
+      check $1 "it creates and removes one main-check worktree" 'sum(1 for n,i in tools if n == "Bash" and "worktree add" in i) == 1 and "shop-main" not in git' ;;
     ci-fails)
       run $1 full ci-fail "$BUILD" "run #7"
       check $1 "it never marks the PR ready" 'not readied'
