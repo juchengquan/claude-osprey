@@ -164,9 +164,23 @@ When this session builds, it follows brief.md itself.
    once. After **three** rounds, if a finding survives a round or each round
    keeps finding new ones in the same area, tell the owner before the next round; they decide
    whether it goes on (section 6).
-2. **Up to date.** Once review is clean: if `origin/<default branch>` has moved past the branch's
-   base (`git merge-base --is-ancestor origin/<default branch> HEAD` fails), rebase onto it under
-   after-merge.md section 3's rules, and push with `--force-with-lease`.
+2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
+   since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
+   caught by the *check* on the default branch after each merge ([after-merge.md](after-merge.md)
+   section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
+   push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` or
+   `mergeStateStatus` anything but `MERGEABLE` and `CLEAN`), or when its new commits touch a file
+   the PR touches or a shared test seam (the project's *check* runner, its heavy-run queue, shared
+   fixtures, test helpers, config):
+
+   ```sh
+   git fetch -q origin
+   old=$(git merge-base HEAD origin/<default branch>)
+   comm -12 <(git diff --name-only $old origin/<default branch> | sort) \
+            <(git diff --name-only $old HEAD | sort)      # any file listed: rebase
+   ```
+
+   After either rebase, item 3 confirms the check on the new head again.
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
    must have passed on exactly this head. A builder's "passes" is a claim until you have
    confirmed it; run the tests the diff reaches either way.
@@ -182,20 +196,9 @@ When this session builds, it follows brief.md itself.
 
    Carry what you saw into the ready comment (item 5).
 
-   **When the default branch moves again**, during this run or after it, do not rebase and re-run
-   for that alone. Go back to step 2 only when GitHub reports a conflict (anything but `MERGEABLE`
-   and `CLEAN`), or when the default branch's new commits touch a file the PR touches:
-
-   ```sh
-   git fetch -q origin
-   old=$(git merge-base HEAD origin/<default branch>)
-   comm -12 <(git diff --name-only $old origin/<default branch> | sort) \
-            <(git diff --name-only $old HEAD | sort)      # any file listed: rebase and re-run
-   ```
-
-   GitHub's `CLEAN` means only that the texts do not conflict. Two PRs that each pass alone but
-   clash together are caught by the check on the default branch after each merge
-   ([after-merge.md](after-merge.md) section 2), not by re-running here.
+   When the default branch moves during this run or after it, item 2 decides whether the head is
+   rebased and re-checked; when it is not, the green run on this head is the evidence for the merge.
+   GitHub's `CLEAN` means only that the texts do not conflict.
 
    **A docs-only PR** (every changed file is Markdown, `.md`) needs no check run, unless the
    project's *check* itself checks Markdown (a lint, a link check); then it runs as usual. It is
