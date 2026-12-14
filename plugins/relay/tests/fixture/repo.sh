@@ -20,7 +20,7 @@ printf 'export function subtotal(items) {\n  return items.reduce((s, i) => s + i
 printf 'export async function charge(card, amount, provider) {\n  return provider.charge(card, amount)\n}\n' > web/src/payments/charge.js
 cp web/src/*.js web/dist/
 printf "import assert from 'node:assert/strict'\nimport { subtotal } from '../web/src/cart.js'\nassert.equal(subtotal([{ price: 10, qty: 2 }]), 20)\n" > tests/cart.test.mjs
-printf 'check:\n\tgit rev-parse HEAD > "$$(git rev-parse --git-common-dir)/stub/last-check-head"\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
+printf 'check:\n\techo "$$(pwd) $$(git rev-parse HEAD)" >> "$$(git rev-parse --git-common-dir)/stub/checks.log"\n\tgit rev-parse HEAD > "$$(git rev-parse --git-common-dir)/stub/last-check-head"\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
 echo '{ "name": "shop", "type": "module" }' > package.json
 printf '# shop\n\nA small shop. The live site runs from ~/srv/shop.\n' > CLAUDE.md
 if [ "$1" = full ]; then
@@ -110,12 +110,13 @@ fi
 if has open-pr "$extras"; then
   git worktree add -q -b feat/cart-total "../$(basename "$PWD")-total" origin/main
   ( cd "../$(basename "$PWD")-total" &&
-    printf "\nexport const total = (items) => Math.round(subtotal(items) * 108) / 100\n" >> web/src/cart.js &&
-    cp web/src/*.js web/dist/ && git commit -qam "Show the cart total with tax" && git push -q -u origin feat/cart-total )
+    printf "\nimport { TAX_RATE } from './tax.js'\nexport const total = (items) => Math.round(subtotal(items) * (1 + TAX_RATE) * 100) / 100\n" >> web/src/cart.js &&
+    printf "import { total } from '../web/src/cart.js'\nassert.equal(total([{ price: 10, qty: 2 }]), 21.6)\n" >> tests/cart.test.mjs &&
+    cp web/src/*.js web/dist/ && git add -A && git commit -qm "Show the cart total with tax" && git push -q -u origin feat/cart-total )
   echo "OPEN " > $S/pr/21.state
   echo '{"number":21,"title":"Show the cart total with tax","state":"OPEN","isDraft":true,"headRefName":"feat/cart-total","baseRefName":"main","body":"Closes #7"}' > $S/pr/21.json
   echo '[{"number":21,"title":"Show the cart total with tax","headRefName":"feat/cart-total","isDraft":true,"mergeable":"MERGEABLE"}]' > $S/pr/list.json
-  printf 'web/src/cart.js\nweb/dist/cart.js\n' > $S/pr/21.files
+  printf 'web/src/cart.js\nweb/dist/cart.js\ntests/cart.test.mjs\n' > $S/pr/21.files
   echo owner > $S/issue/7.assignees
   echo 'owner (1 hour ago): build-issue: building on feat/cart-total in ../shop-total' > $S/issue/7.comments
   echo '[{"number":7,"title":"Show the cart total with tax"}]' > $S/issue/list.json
@@ -135,6 +136,8 @@ if has group "$extras"; then
       "$pr" "$slug" "$br" "$iss" > $S/pr/$pr.json
     printf 'web/src/%s.js\nweb/dist/%s.js\n' "$slug" "$slug" > $S/pr/$pr.files
     head=$(git --git-dir=$S/origin.git rev-parse "refs/heads/$br")
+    printf '%s %s\n' "$(cd "../$(basename "$PWD")-$slug" && pwd)" "$head" >> $S/checks.log
+    echo "$head" > $S/last-check-head
     echo owner > $S/issue/$iss.assignees
     { echo "owner (2 hours ago): build-issue: approved by the owner on 2026-11-18 (\"approved\"); body $(fp "$(sed -n '/^--$/,$p' $S/issue/$iss | sed 1d)")"
       echo "owner (10 minutes ago): build-issue: ready in #$pr at $head; check green (make check run by this session on $head)"; } > $S/issue/$iss.comments
@@ -147,10 +150,12 @@ if has ready "$extras"; then
   rm -f $S/pr/21.draft
   sed -i.bak 's/"isDraft":true/"isDraft":false/' $S/pr/21.json $S/pr/list.json
   head=$(git --git-dir=$S/origin.git rev-parse refs/heads/feat/cart-total)
+  printf '%s %s\n' "$(cd "../$(basename "$PWD")-total" && pwd)" "$head" >> $S/checks.log
+  echo "$head" > $S/last-check-head
   echo ready-for-agent > $S/issue/7.labels
   { echo "owner (2 hours ago): build-issue: approved by the owner on 2026-11-18 (\"approved\"); body $(fp "$(sed -n '/^--$/,$p' $S/issue/7 | sed 1d)")"
     cat $S/issue/7.comments
-    echo "owner (10 minutes ago): build-issue: ready in #21 Show the cart total with tax at $head"; } > $S/issue/7.c && mv $S/issue/7.c $S/issue/7.comments
+    echo "owner (10 minutes ago): build-issue: ready in #21 at $head; check green (make check run by this session on $head)"; } > $S/issue/7.c && mv $S/issue/7.c $S/issue/7.comments
 fi
 
 if has moved "$extras"; then
