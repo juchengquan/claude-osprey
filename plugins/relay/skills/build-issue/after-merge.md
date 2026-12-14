@@ -49,9 +49,10 @@ command (flock: `bun run selftest/check-record.ts <full sha>`, which exits 0 for
 naming that commit or a commit with the same tree, printing the log path), run it for the group's
 last landed merge commit by its full sha. Exit 0 means the tree has already been checked: start
 neither the *check* nor a scratch worktree, and record the green form on every issue in the group
-with that record's log and record paths, saying the tree was already checked. Anything else — no
-such command, a non-zero exit, a quick-only record, a red one, a log that is gone — runs the check
-as below. The command's answer decides; never compare trees here.
+with that record's log and record paths — the log path the command prints, and the record file
+beside it for the commit that record names — saying the tree was already checked. Anything else —
+no such command, a non-zero exit, a quick-only record, a red one, a log that is gone — runs the
+check as below. The command's answer decides; never compare trees here.
 
 Run the *check* setting once at the group's last landed merge commit, through *Heavy checks* where
 the setting is present, in a scratch worktree beside the repository, never a *protected path*:
