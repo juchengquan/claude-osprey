@@ -102,7 +102,7 @@ and record paths and adds `tree already checked` after them — `tree already ch
 <path>, log <path>), tree already checked; group from …`. `<last commit>` is still the group's last
 landed merge commit.
 
-Then remove the scratch worktree, when the check ran in one (`git worktree remove --force <path>`).
+Then remove the scratch worktree, when one was created (`git worktree remove --force <path>`).
 
 If `state` is `OPEN`, it did not merge. Say so, delete nothing, and look for why: a conflict
 (`gh pr view N --json mergeable,mergeStateStatus`), a failing check, or a merge never completed.
