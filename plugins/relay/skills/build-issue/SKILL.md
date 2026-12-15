@@ -158,10 +158,10 @@ When this session builds, it follows brief.md itself.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines (additions plus deletions) or more
-   than 10 files changed. Count the threshold with `git diff --numstat origin/<default branch>...HEAD`:
-   sum the first two columns for changed lines, counting a `-` (binary file) as 0, and count the
-   paths not under the *generated files* setting as files changed (a binary file still counts as a
-   changed file). The threshold is measured once when review starts, on the head as
+   than 10 files changed. Count the threshold with `git diff --numstat origin/<default branch>...HEAD`
+   over paths not under the *generated files* setting: sum the first two columns for changed lines
+   (a `-` for a binary file counts as 0) and count those paths as files changed (a binary file still
+   counts). The threshold is measured once when review starts, on the head as
    first pushed; while that build is over the threshold, every round uses two reviewers on the
    same head. The orchestrator starts the two reviewer agents in parallel. Both are told to read
    `review.md` (or a copy of it) and given the same inputs — the PR, the issue, the worktree and
