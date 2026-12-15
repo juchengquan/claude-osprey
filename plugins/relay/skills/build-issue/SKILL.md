@@ -157,11 +157,14 @@ When this session builds, it follows brief.md itself.
    it (its `## Agent skills` block exists), it can run beside review.md.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
-   condition holds; by default, more than 400 changed lines or more than 10 files changed, counted
-   with `gh pr view P --json additions,deletions,changedFiles`, excluding generated files where the
-   project lists them. The orchestrator then starts two reviewer agents in parallel on the same
-   head. Both are told to read `review.md` (or a copy of it) and given the same inputs — the PR,
-   the issue, the worktree and the *review extras* setting — never the builder's account.
+   condition holds; by default, more than 400 changed lines (additions plus deletions) or more
+   than 10 files changed. Count the threshold with `git diff --numstat origin/<default branch>...HEAD`:
+   sum the first two columns for changed lines, and count the paths not under the *generated files*
+   setting as files changed. The threshold is measured once when review starts, on the head as
+   first pushed; while that build is over the threshold, every round uses two reviewers on the
+   same head. The orchestrator starts the two reviewer agents in parallel. Both are told to read
+   `review.md` (or a copy of it) and given the same inputs — the PR, the issue, the worktree and
+   the *review extras* setting — never the builder's account.
    Reviewer A reads `review.md` as it is. Reviewer B is also told: "A second reviewer is reading
    this diff in parallel for correctness against the issue. Check what it is not briefed to: the
    tests against the acceptance criteria, the data flow from source to what is shown, hard rules
@@ -169,11 +172,12 @@ When this session builds, it follows brief.md itself.
    finding with evidence as review.md asks; do not report style or naming." Neither sees the
    other's report. The orchestrator reads both reports, confirms each finding has its evidence,
    drops duplicates, posts the confirmed findings on the PR as one round, and sends them to the
-   builder. Both reviewers' reports count as one round for the two-round cap.
+   builder. Both reviewers' reports together count as one round for the two-round cap.
 
    Each round: post the findings on the PR (`gh pr comment P --body-file -`), send them to whoever
    built it, and once they are fixed, pass the *quick check* setting (the *check* where there is
-   none) and are pushed, have the reviewer review the new head. It is clean when a round finds
+   none) and are pushed, have the reviewer — or both reviewers in parallel, where the second
+   reviewer applies — review the new head. It is clean when a round finds
    nothing or, for a light build, when its one round's findings are fixed and the *quick check*
    passes. A finding that is a decision (behaviour the issue does not define) goes to the owner at
    once. After **two** rounds, if a finding survives a round or each round
@@ -231,7 +235,8 @@ When this session builds, it follows brief.md itself.
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
-     when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`
+     when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
+     the round they reviewed
    - **Decisions to confirm**: what the builder chose that the issue did not say. The owner answers
      these before "merge"; an answer that changes one sends the PR back to be rebuilt and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a
