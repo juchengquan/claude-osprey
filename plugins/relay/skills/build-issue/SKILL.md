@@ -159,8 +159,9 @@ When this session builds, it follows brief.md itself.
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines (additions plus deletions) or more
    than 10 files changed. Count the threshold with `git diff --numstat origin/<default branch>...HEAD`:
-   sum the first two columns for changed lines, and count the paths not under the *generated files*
-   setting as files changed. The threshold is measured once when review starts, on the head as
+   sum the first two columns for changed lines, counting a `-` (binary file) as 0, and count the
+   paths not under the *generated files* setting as files changed (a binary file still counts as a
+   changed file). The threshold is measured once when review starts, on the head as
    first pushed; while that build is over the threshold, every round uses two reviewers on the
    same head. The orchestrator starts the two reviewer agents in parallel. Both are told to read
    `review.md` (or a copy of it) and given the same inputs — the PR, the issue, the worktree and
@@ -236,7 +237,7 @@ When this session builds, it follows brief.md itself.
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
      when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
-     the round they reviewed
+     the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
    - **Decisions to confirm**: what the builder chose that the issue did not say. The owner answers
      these before "merge"; an answer that changes one sends the PR back to be rebuilt and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a
