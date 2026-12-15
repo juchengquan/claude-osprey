@@ -17,6 +17,8 @@ section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding st
 
 - **The issue:** every requirement and recorded decision built, and nothing built that it did not
   ask for.
+- **Acceptance:** every acceptance item in the issue names how it is checked, and the diff has a
+  test or command that proves it (or the issue's item was unproven).
 - **Correctness:** boundaries, empty and extreme inputs, rounding, ordering, error paths.
 - **Tests:** each new rule has a test that fails without it; tests check behaviour through the
   public interface, not internals; and every expected value comes from somewhere other than the code

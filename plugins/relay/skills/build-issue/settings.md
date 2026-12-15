@@ -30,7 +30,8 @@ the repository root.
 | **Heavy areas** | no | Code whose change needs a background agent however small it looks, such as a scheduler or stored samples | A build that reaches one goes to an agent; a light build that reaches one stops and is handed over |
 | **Hard rules** | no | Rules quoted verbatim in every brief, such as services and databases a builder may not write to | Pasted word for word into the brief, ahead of the skill's own rules |
 | **Branch prefixes** | no | The allowed `<type>` prefixes of branch names | Defaults to `feat`, `fix`, `refactor`, `docs`, `chore` |
-| **Review tiers** | no | What makes a build light (one review round) rather than full (review until clean) | Set when a build starts; defaults to one area, about 300 lines or fewer, no hard rule, heavy area, stored data or security |
+| **Review tiers** | no | What makes a build light (one review round) rather than full (up to two rounds, then the owner) | Set when a build starts; defaults to one area, about 300 lines or fewer, no hard rule, heavy area, stored data or security |
+| **Second reviewer** | no | When a full build gets two reviewers | Defaults to more than 400 changed lines or more than 10 files changed, counted with `gh pr view P --json additions,deletions,changedFiles`, excluding generated files where the project lists them. When it applies, two reviewers run in parallel on the same head with distinct briefs, and both reports count as one round |
 | **Max parallel builds** | no | How many builds may run at once | Defaults to 2; a build holds its slot until its gate check on its own head is green, or until it stops, fails or merges, and a further approved issue waits |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the second agent at the gate when the condition holds |
@@ -67,6 +68,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 - **Branch prefixes:** `feat`, `fix`, `refactor`, `docs`, `chore`
 - **Review extras:** when <condition>, <check>
 - **Review tiers:** light is <rule>; everything else is full
+- **Second reviewer:** when <condition>
 - **Max parallel builds:** <N>
 - **Guarded files:** `<path>` <sha256, first 16 hex>
 - **CI wait:** <minutes> minutes
