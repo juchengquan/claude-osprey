@@ -44,6 +44,16 @@ the owner merged first stays in the group, with the owner's merge commit. A stac
 merged back to back (merge.md section 3): it is rebased and re-gated on the rebased head, that
 check is its evidence as a PR, and it starts a group of its own for the main check.
 
+**Ask the check record first.** Where the project's `## Building issues` names a check-record
+command (flock: `bun run selftest/check-record.ts <full sha>`, which exits 0 for a green full record
+naming that commit or a commit with the same tree, printing the log path), run it for the group's
+last landed merge commit by its full sha. Exit 0 means the tree has already been checked: start
+neither the *check* nor a scratch worktree, and record the green form on every issue in the group
+with that record's log and record paths — the log path the command prints, and the record file
+beside it for the commit that record names — saying the tree was already checked. Anything else —
+no such command, a non-zero exit, a quick-only record, a red one, a log that is gone — runs the
+check as below. The command's answer decides; never compare trees here.
+
 Run the *check* setting once at the group's last landed merge commit, through *Heavy checks* where
 the setting is present, in a scratch worktree beside the repository, never a *protected path*:
 
@@ -86,7 +96,13 @@ Record the result on every issue in the group, in merge order, as that issue's l
 - `build-issue: merged in PR <p> as <sha_i>; main check at <last commit> not run (<why>); group unchecked; group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge`
 - `build-issue: merged in PR <p> as <sha_i>; docs-only group at <last commit>, no main check; group from <first commit> through <last commit>, in order: …; <sha_i> is this issue's merge`
 
-Then remove the scratch worktree (`git worktree remove --force <path>`).
+When the check-record command answered instead of a run, the green form cites that record's log
+and record paths and adds `tree already checked` after them — `tree already checked (same tree as
+<checked head>)` when the record names another commit: `… main at <last commit> checks ok (record
+<path>, log <path>), tree already checked; group from …`. `<last commit>` is still the group's last
+landed merge commit.
+
+Then remove the scratch worktree, when one was created (`git worktree remove --force <path>`).
 
 If `state` is `OPEN`, it did not merge. Say so, delete nothing, and look for why: a conflict
 (`gh pr view N --json mergeable,mergeStateStatus`), a failing check, or a merge never completed.

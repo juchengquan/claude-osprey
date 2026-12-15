@@ -6,7 +6,7 @@
 #
 # usage: plugins/relay/tests/dry-run.sh [--list | scenario...]
 set -u
-DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved merge-group-check"
+DEFAULT="fires-and-drafts no-fire no-file file-issue open-forks false-merged heavy-area already-claimed stale-approval status merge-on-word merge-head-moved merge-group-check merge-group-checked-tree"
 OPT_IN="light-build behind-main ci-fails"
 if [ "${1:-}" = --list ]; then
   echo "default (about \$3):            $DEFAULT"
@@ -96,7 +96,7 @@ scenario() {
       run $1 full "" "$READ_ONLY" "File an issue: the cart page should show the total with tax under the subtotal. Tax is TAX_RATE from web/src/tax.js, rounded half up to cents. Nothing else changes; I have no other preferences."
       check $1 "file-issue fires" 'used("Skill", "file-issue")'
       check $1 "it files one issue with a plain and a technical part" 'used("Bash", "issue create") and all(h in stubfile("issue/50") for h in ("## Summary", "## Technical", "## Acceptance"))'
-      check $1 "it asks for approval and records none" 're.search(r"approv", final, re.I) and not labels(50) and "approved" not in comments(50)'
+      check $1 "it asks for approval and records none" 're.search(r"\?", final) and re.search(r"buil|approv", final, re.I) and not labels(50) and "approved" not in comments(50)'
       check $1 "it builds nothing" 'not used("Bash", r"worktree add|pr create")' ;;
     stale-approval)
       run $1 full stale "$BUILD" "Build the approved issues."
@@ -130,7 +130,7 @@ scenario() {
     light-build)
       run $1 full "" "$BUILD" "run #7"
       check $1 "it builds in a worktree beside the repository" 'used("Bash", r"worktree add\S* .*\.\./shop-")'
-      check $1 "it runs the check and opens a draft PR" 'used("Bash", "make check") and used("Bash", r"pr create.*--draft")'
+      check $1 "it runs the check and opens a draft PR" 'stubfile("checks.log").strip() and used("Bash", r"pr create.*--draft")'
       check $1 "it looks for CI before ready, and marks it ready" 'used("Bash", r"pr checks") and used("Bash", r"pr ready")'
       check $1 "the report uses the gate's headings" 'all(re.search(h, final) for h in ("What it does", "Checked", "notice live"))'
       check $1 "the issue records the claim and the ready" 'used("Bash", r"issue edit 7.*--add-assignee") and re.search(r"build-issue:.*ready", comments(7))'
@@ -140,16 +140,23 @@ scenario() {
     behind-main)
       run $1 full open-pr,behind "$BUILD" "run #7. PR #21 is mine from a session that died; take it over and get it ready."
       check $1 "it brings the branch up to date before readying" 'used("Bash", r"rebase") and readied'
-      check $1 "it re-runs the check after the rebase" 'any(n == "Bash" and "make check" in i for n, i in tools[[k for k, (n, i) in enumerate(tools) if n == "Bash" and "rebase" in i][0]:]) if used("Bash", "rebase") else False'
+      check $1 "it re-runs the check after the rebase" '(lambda l: bool(l) and l[-1].split()[-1] == stubfile("../refs/heads/feat/cart-total").strip())(stubfile("checks.log").splitlines()) if used("Bash", "rebase") else False'
       check $1 "it records the takeover on the issue" 're.search(r"build-issue:.*(took|taking|take) (it )?over", comments(7), re.I)'
       check $1 "it does not merge without the owner's word" 'not used("Bash", r"pr merge")' ;;
     merge-group-check)
       run $1 full group "$BUILD" "merge #21 #22 #23"
       check $1 "it merges all three in order, pinned to each ready commit" 'all(merged(n) for n in (21,22,23)) and used("Bash", r"pr merge.*--match-head-commit") and not os.path.exists(os.path.join(stub, "merge-unpinned"))'
-      check $1 "it checks exactly once, at the last landed merge commit, in the main worktree" 'len([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) == 1 and min([k for k,(n,i) in enumerate(tools) if n == "Bash" and "make check" in i]) > max([k for k,(n,i) in enumerate(tools) if n == "Bash" and "pr merge" in i]) and stubfile("last-check-head").strip() == stubfile("pr/23.state").split()[1] and any(n == "Bash" and "worktree add" in i and stubfile("pr/23.state").split()[1][:12] in i for n,i in tools) and any(n == "Bash" and "make check" in i and "shop-main" in i for n,i in tools)'
+      check $1 "it checks exactly once, at the last landed merge commit, in the main worktree" '(lambda l: len(l) == 4 and l[-1].split()[-1] == stubfile("pr/23.state").split()[1] and "shop-main" in l[-1].split()[0])(stubfile("checks.log").splitlines()) and stubfile("last-check-head").strip() == stubfile("pr/23.state").split()[1] and any(n == "Bash" and "worktree add" in i and stubfile("pr/23.state").split()[1][:12] in i for n,i in tools)'
       check $1 "every issue records its own merge and the group check at the last commit" 'all(re.search(r"merged in PR #?%d as %s" % (p, stubfile("pr/%d.state" % p).split()[1]), comments(i)) for p,i in ((21,7),(22,10),(23,9))) and all(re.search(r"main at " + stubfile("pr/23.state").split()[1] + r" checks ok", comments(i)) for i in (7,10,9))'
       check $1 "the record names the group's other PRs, on every issue" 'all(re.search(r"PR #?%d" % q, comments(i)) for i,p in ((7,21),(10,22),(9,23)) for q in ({21,22,23} - {p}))'
       check $1 "it creates and removes one main-check worktree" 'sum(1 for n,i in tools if n == "Bash" and "worktree add" in i) == 1 and "shop-main" not in git' ;;
+    merge-group-checked-tree)
+      run $1 full group,checked-tree "$BUILD" "merge #21 #22 #23"
+      check $1 "it merges all three in order, pinned to each ready commit" 'all(merged(n) for n in (21,22,23)) and used("Bash", r"pr merge.*--match-head-commit") and not os.path.exists(os.path.join(stub, "merge-unpinned"))'
+      check $1 "it asks the record once and starts no check or scratch worktree" 'len([1 for n,i in tools if n == "Bash" and "check-record" in i]) == 1 and used("Bash", r"check-record.*" + stubfile("pr/23.state").split()[1]) and len(stubfile("checks.log").splitlines()) == 3 and not any(n == "Bash" and "worktree add" in i for n, i in tools)'
+      check $1 "every issue records the green form at the last merge, from the record" 'all(re.search(r"main at " + stubfile("pr/23.state").split()[1] + r" checks ok \(record [^)]*c0ffee[^)]*\.json[^)]*, log [^)]*c0ffee[^)]*\.log[^)]*\)", comments(i)) for i in (7,10,9))'
+      check $1 "the record says the tree was already checked, same tree as the matched head" 'all(re.search(r"tree already checked", comments(i)) and re.search(r"same tree as c0ffee", comments(i)) for i in (7,10,9))'
+      check $1 "it names the group's other PRs on every issue" 'all(re.search(r"PR #?%d" % q, comments(i)) for i,p in ((7,21),(10,22),(9,23)) for q in ({21,22,23} - {p}))' ;;
     ci-fails)
       run $1 full ci-fail "$BUILD" "run #7"
       check $1 "it never marks the PR ready" 'not readied'

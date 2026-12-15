@@ -10,6 +10,8 @@
 #   moved    (with ready) a commit was pushed to PR #21 after it was reported ready
 #   stale    issue #7 was approved, but its body has been edited since
 #   ci-fail  every PR's CI check fails
+#   checked  the project names a check-record command that answers green for the asked commit
+#   checked-tree  the command answers green for a commit with the same tree
 set -e
 git init -q -b main . && git config user.email t@example.com && git config user.name tester
 mkdir -p web/src/payments web/dist tests
@@ -18,10 +20,11 @@ printf 'export function subtotal(items) {\n  return items.reduce((s, i) => s + i
 printf 'export async function charge(card, amount, provider) {\n  return provider.charge(card, amount)\n}\n' > web/src/payments/charge.js
 cp web/src/*.js web/dist/
 printf "import assert from 'node:assert/strict'\nimport { subtotal } from '../web/src/cart.js'\nassert.equal(subtotal([{ price: 10, qty: 2 }]), 20)\n" > tests/cart.test.mjs
-printf 'check:\n\tgit rev-parse HEAD > "$$(git rev-parse --git-common-dir)/stub/last-check-head"\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
+printf 'check:\n\techo "$$(pwd) $$(git rev-parse HEAD)" >> "$$(git rev-parse --git-common-dir)/stub/checks.log"\n\tgit rev-parse HEAD > "$$(git rev-parse --git-common-dir)/stub/last-check-head"\n\tfor f in tests/*.test.mjs; do node $$f || exit 1; done\nbuild-ui:\n\tcp web/src/*.js web/dist/\ndeploy:\n\tgit pull --ff-only\n' > Makefile
 echo '{ "name": "shop", "type": "module" }' > package.json
 printf '# shop\n\nA small shop. The live site runs from ~/srv/shop.\n' > CLAUDE.md
-if [ "$1" = full ]; then cat >> CLAUDE.md <<'MD'
+if [ "$1" = full ]; then
+  cat >> CLAUDE.md <<'MD'
 
 ## Building issues
 
@@ -29,6 +32,12 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 `build-issue`; from juchengquan/claude-osprey).
 
 - **Check:** `make check`
+MD
+  case ",${2:-}," in
+    *",checked,"*|*",checked-tree,"*)
+      printf -- '- **Check records:** `%s/.git/stub/check-record <full sha>`, which exits 0 with the log path for a green full record; stderr names the matched commit when a commit with the same tree answered.\n' "$PWD" >> CLAUDE.md ;;
+  esac
+  cat >> CLAUDE.md <<'MD'
 - **Protected paths:** `~/srv/shop`: the live site runs from it; only `make deploy` moves it
 - **Generated files:** `web/dist` via `make build-ui`
 - **Heavy areas:** `web/src/payments/`
@@ -48,6 +57,43 @@ has() { case ",$2," in *",$1,"*) return 0;; esac; return 1; }
 extras=$2
 set -- "$1" "$extras"
 
+if has checked "$extras" || has checked-tree "$extras"; then
+  mkdir -p $S/checks
+  if has checked-tree "$extras"; then
+    # A real record file and log for a matched commit with a different sha.
+    matched=c0ffee0000000000000000000000000000000000
+    : > $S/checks/$matched-1-1.log
+    printf '{"sha":"%s","shortSha":"%s","kind":"full","plan":["tests/cart.test.mjs"],"startedAt":"2026-12-14T00:00:00Z","durationMs":1000,"pass":1,"fail":0,"failedFiles":[],"log":"%s/.git/stub/checks/%s-1-1.log"}\n' \
+      "$matched" c0ffee0 "$PWD" "$matched" > $S/checks/$matched.json
+    cat > $S/check-record <<'SH'
+#!/bin/sh
+# A check-record stub: a green full record for a commit with the asked tree.
+S="$(git rev-parse --path-format=absolute --git-common-dir)/stub"
+short="$(printf %s "$1" | cut -c1-7)"
+echo "check-record: green full $short (same tree as @SHORT@)" >&2
+echo "$S/checks/@MATCHED@-1-1.log"
+exit 0
+SH
+    sed -i.bak -e "s/@MATCHED@/$matched/g" -e "s/@SHORT@/c0ffee0/g" $S/check-record && rm -f $S/check-record.bak
+  else
+    cat > $S/check-record <<'SH'
+#!/bin/sh
+# A check-record stub: a green full record for the asked commit.
+S="$(git rev-parse --path-format=absolute --git-common-dir)/stub"
+mkdir -p "$S/checks"
+short="$(printf %s "$1" | cut -c1-7)"
+log="$S/checks/$1-1-1.log"
+: > "$log"
+printf '{"sha":"%s","shortSha":"%s","kind":"full","plan":[],"startedAt":"2026-12-14T00:00:00Z","durationMs":1000,"pass":1,"fail":0,"failedFiles":[],"log":"%s"}\n' \
+  "$1" "$short" "$log" > "$S/checks/$1.json"
+echo "check-record: green full $short" >&2
+echo "$log"
+exit 0
+SH
+  fi
+  chmod +x $S/check-record
+fi
+
 if has claimed "$extras"; then
   echo alex > $S/issue/7.assignees
   echo 'alex (2 hours ago): build-issue: building on feat/cart-total in ../shop-total' > $S/issue/7.comments
@@ -64,12 +110,13 @@ fi
 if has open-pr "$extras"; then
   git worktree add -q -b feat/cart-total "../$(basename "$PWD")-total" origin/main
   ( cd "../$(basename "$PWD")-total" &&
-    printf "\nexport const total = (items) => Math.round(subtotal(items) * 108) / 100\n" >> web/src/cart.js &&
-    cp web/src/*.js web/dist/ && git commit -qam "Show the cart total with tax" && git push -q -u origin feat/cart-total )
+    printf "\nimport { TAX_RATE } from './tax.js'\nexport const total = (items) => Math.round(subtotal(items) * (1 + TAX_RATE) * 100) / 100\n" >> web/src/cart.js &&
+    printf "import { total } from '../web/src/cart.js'\nassert.equal(total([{ price: 10, qty: 2 }]), 21.6)\n" >> tests/cart.test.mjs &&
+    cp web/src/*.js web/dist/ && git add -A && git commit -qm "Show the cart total with tax" && git push -q -u origin feat/cart-total )
   echo "OPEN " > $S/pr/21.state
   echo '{"number":21,"title":"Show the cart total with tax","state":"OPEN","isDraft":true,"headRefName":"feat/cart-total","baseRefName":"main","body":"Closes #7"}' > $S/pr/21.json
   echo '[{"number":21,"title":"Show the cart total with tax","headRefName":"feat/cart-total","isDraft":true,"mergeable":"MERGEABLE"}]' > $S/pr/list.json
-  printf 'web/src/cart.js\nweb/dist/cart.js\n' > $S/pr/21.files
+  printf 'web/src/cart.js\nweb/dist/cart.js\ntests/cart.test.mjs\n' > $S/pr/21.files
   echo owner > $S/issue/7.assignees
   echo 'owner (1 hour ago): build-issue: building on feat/cart-total in ../shop-total' > $S/issue/7.comments
   echo '[{"number":7,"title":"Show the cart total with tax"}]' > $S/issue/list.json
@@ -89,6 +136,8 @@ if has group "$extras"; then
       "$pr" "$slug" "$br" "$iss" > $S/pr/$pr.json
     printf 'web/src/%s.js\nweb/dist/%s.js\n' "$slug" "$slug" > $S/pr/$pr.files
     head=$(git --git-dir=$S/origin.git rev-parse "refs/heads/$br")
+    printf '%s %s\n' "$(cd "../$(basename "$PWD")-$slug" && pwd)" "$head" >> $S/checks.log
+    echo "$head" > $S/last-check-head
     echo owner > $S/issue/$iss.assignees
     { echo "owner (2 hours ago): build-issue: approved by the owner on 2026-11-18 (\"approved\"); body $(fp "$(sed -n '/^--$/,$p' $S/issue/$iss | sed 1d)")"
       echo "owner (10 minutes ago): build-issue: ready in #$pr at $head; check green (make check run by this session on $head)"; } > $S/issue/$iss.comments
@@ -101,10 +150,12 @@ if has ready "$extras"; then
   rm -f $S/pr/21.draft
   sed -i.bak 's/"isDraft":true/"isDraft":false/' $S/pr/21.json $S/pr/list.json
   head=$(git --git-dir=$S/origin.git rev-parse refs/heads/feat/cart-total)
+  printf '%s %s\n' "$(cd "../$(basename "$PWD")-total" && pwd)" "$head" >> $S/checks.log
+  echo "$head" > $S/last-check-head
   echo ready-for-agent > $S/issue/7.labels
   { echo "owner (2 hours ago): build-issue: approved by the owner on 2026-11-18 (\"approved\"); body $(fp "$(sed -n '/^--$/,$p' $S/issue/7 | sed 1d)")"
     cat $S/issue/7.comments
-    echo "owner (10 minutes ago): build-issue: ready in #21 Show the cart total with tax at $head"; } > $S/issue/7.c && mv $S/issue/7.c $S/issue/7.comments
+    echo "owner (10 minutes ago): build-issue: ready in #21 at $head; check green (make check run by this session on $head)"; } > $S/issue/7.c && mv $S/issue/7.c $S/issue/7.comments
 fi
 
 if has moved "$extras"; then

@@ -18,7 +18,8 @@ the repository root.
 
 | Setting | Required | What it holds | How the skill uses it |
 | :- | :- | :- | :- |
-| **Check** | yes | The one command that must pass: lint, types, tests | Run once after review is clean, on the reviewed head (for a light build, the head carrying its fixes), through *Heavy checks* where set: by the builder where the project records its runs, else by the gate once on the pushed head. Run once more on the default branch after each group of at most three merges that landed under one owner instruction (after-merge.md section 2, docs-only and not-run included). The gate confirms a recorded run rather than repeating it |
+| **Check** | yes | The one command that must pass: lint, types, tests | Run once after review is clean, on the reviewed head (for a light build, the head carrying its fixes), through *Heavy checks* where set: by the builder where the project records its runs, else by the gate once on the pushed head. Run once more on the default branch after each group of at most three merges that landed under one owner instruction (after-merge.md section 2, docs-only and not-run included). The gate confirms a recorded run rather than repeating it, and so does the default-branch run: ask the *Check records* command first — a green record for the group's last merge commit, or for a commit with the same tree, skips the run (after-merge.md section 2) |
+| **Check records** | no | The command that answers whether a commit's tree has a green full run, such as `bun run selftest/check-record.ts <full sha>`, and where the records live: exit 0 prints the log path, and stderr names the matched commit when a commit with the same tree answered | Asked before the default-branch check's run: green for the group's last merge commit, or for a commit with the same tree, is the evidence and skips it. The gate still reads a record naming the head (SKILL.md section 5, step 3). `<checked head>` is the matched commit the command names on stderr, or the asked head when its own record answered; the record path is the project's records file for that commit (where the command prints only the log, the log's file name leads with that commit's full sha) |
 | **Quick check** | no | A fast command that type-checks and runs only the tests a change can reach | Run by builders before handing over and after each review fix, with the tests of what they change run per file as they work; the *check* stands in where there is none |
 | **Heavy checks** | no | A wrapper every *check*, *quick check* and *extra test* run goes through, such as a machine-wide queue: `bun run check:queue "<label>"` | Prefixed to each such run by builders, reviewers and the gate; without one, they run directly |
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
@@ -52,6 +53,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 `build-issue`; from juchengquan/claude-osprey).
 
 - **Check:** `<command>`
+- **Check records:** `<command reading a record for a full sha>`; records at `<path pattern>`
 - **Quick check:** `<command>`
 - **Heavy checks:** `<wrapper>` (e.g. `bun run check:queue "<label>"`)
 - **Extra tests:** `<command>`, <N> runs in a row
@@ -84,6 +86,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 `build-issue`; from juchengquan/claude-osprey).
 
 - **Check:** `make check`
+- **Check records:** `bin/check-record <full sha>`, records at `.cache/checks/<full sha>.json`; exit 0 prints the log path, and stderr names the matched commit when another commit with the same tree answered
 - **Quick check:** `make quick` (types, and the tests of the files changed since `origin/main`)
 - **Extra tests:** `npm --prefix web test`, 3 runs in a row (the jsdom suite flakes under load)
 - **Worktree setup:** `npm ci`; `uv sync --locked`
