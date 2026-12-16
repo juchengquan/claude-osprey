@@ -267,4 +267,4 @@ A report of a stop uses the headings **What happened**, **Evidence**, **What it 
 and **Where it is** (worktree, branch, PR), and goes on the issue as a `build-issue:` comment too.
 
 After a stop or a failure, offer the owner a retro on the session (the `retro` skill, where
-installed): each finding becomes a fix to this skill or a new dry-run scenario.
+installed): each finding becomes a fix to this skill.
