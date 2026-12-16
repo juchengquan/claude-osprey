@@ -175,14 +175,17 @@ When this session builds, it follows brief.md itself.
    drops duplicates, posts the confirmed findings on the PR as one round, and sends them to the
    builder. Both reviewers' reports together count as one round for the two-round cap.
 
-   Each round: post the findings on the PR (`gh pr comment P --body-file -`), send them to whoever
-   built it, and once they are fixed, pass the *quick check* setting (the *check* where there is
-   none) and are pushed, have the reviewer — or both reviewers in parallel, where the second
-   reviewer applies — review the new head. It is clean when a round finds
-   nothing or, for a light build, when its one round's findings are fixed and the *quick check*
-   passes. A finding that is a decision (behaviour the issue does not define) goes to the owner at
+   Each round: post the findings on the PR (`gh pr comment P --body-file -`). The reviewer marks
+   each one **must fix** or **nit** (review.md). Nits this session fixes itself; they never start
+   another round. A small must-fix finding (a few lines in one place, no new test) this session
+   fixes too, in either tier; the rest go to whoever built it. Once they are fixed, pass the
+   *quick check* setting (the *check* where there is none) and are pushed, have the reviewer — or
+   both reviewers in parallel, where the second reviewer applies — review the new head, given the
+   last reviewed head's commit: a re-review covers what changed since that commit and the earlier
+   findings, not the whole PR again. It is clean when a round finds no must-fix finding or, for a
+   light build, when its one round's findings are fixed and the *quick check* passes. A finding that is a decision (behaviour the issue does not define) goes to the owner at
    once. After **two** rounds, if a finding survives a round or each round
-   keeps finding new ones in the same area, tell the owner before the next round; they decide
+   keeps finding new must-fix ones in the same area, tell the owner before the next round; they decide
    whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are

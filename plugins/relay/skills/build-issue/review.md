@@ -41,11 +41,14 @@ files* setting names keeps its hash, before and after your runs.
 
 ## Report
 
-This may be a re-review after fixes: check that each earlier finding (on the PR, in its
-`gh pr view P --comments`) is resolved in the new head, and look at the whole PR again, not only the
-fix.
+This may be a re-review after fixes, given the last reviewed head's commit: check that each earlier
+finding (on the PR, in its `gh pr view P --comments`) is resolved in the new head, and review what
+changed since that commit (`git diff <last reviewed head>..HEAD`), not the whole PR again.
 
-Findings ranked by severity, each with its evidence and the change that would fix it. Then the
+Findings ranked by severity, each with its evidence and the change that would fix it, and each
+marked **must fix** (wrong behaviour, a broken rule, a missing or wrong test, an unmet acceptance
+item, an undecided decision) or **nit** (wording, naming, style or a comment that changes no
+behaviour). Only a must-fix finding keeps the PR from being clean. Then the
 decisions the PR makes that the issue did not, and what each review extra showed. Mark any finding
 that is really a decision the issue does not make. If you found nothing, say what you checked; the
 PR is then clean.

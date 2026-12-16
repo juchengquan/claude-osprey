@@ -16,8 +16,9 @@ Issues here are filed, built and merged through the relay skills in `plugins/rel
   > passes before a push.
   > Never edit `~/.claude/settings.json`, the plugin cache under `~/.claude/plugins/cache/`, or
   > an installed plugin; never install plugins.
-- **Review tiers:** light is about 300 lines or fewer that change no `SKILL.md` instruction and
-  no test expectation (README, comments, examples); everything else is full.
+- **Review tiers:** light is about 300 lines or fewer that change no behaviour: wording, comments,
+  examples, README and tests, in any file, `SKILL.md` included; a change to what a skill tells an
+  agent to do is full.
 - **Approval label:** ready-for-agent.
 - **Max parallel builds:** 2.
 - **Sign-off:** `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
