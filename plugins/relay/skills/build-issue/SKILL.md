@@ -146,14 +146,14 @@ When this session builds, it follows brief.md itself.
 ## 5. The gate, before "ready"
 
 1. **Review, by tier.** Each build is **light** or **full**, set when it starts and raised to full
-   if review finds something serious. The *review tiers* setting says what is light; by default, a
+   when its review finds a must-fix finding this session cannot fix itself (a *small* one is a few
+   lines in one place with no new test; see below). The *review tiers* setting says what is light; by default, a
    change in one area of about 300 lines or fewer that reaches no hard rule, *heavy area*, stored
-   data or security. **Light:** one focused review round; this session fixes its small findings
-   itself and checks them with the *quick check*, without another round, and that head counts as
-   the reviewed head. **Full:** up to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
+   data or security. **Light:** one focused review round; this session fixes its nits and small
+   must-fix findings itself and checks them with the *quick check*, without another round. **Full:** up to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
    that a builder agent built may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
-   PR number, the issue number, the worktree, and the *review extras* setting; never the builder's
-   account of the work. Where the `code-review` skill is installed AND the repository is set up for
+   PR number, the issue number, the worktree, and the *review extras* setting, and on a re-review the last
+   reviewed head (below); never the builder's account of the work. Where the `code-review` skill is installed AND the repository is set up for
    it (its `## Agent skills` block exists), it can run beside review.md.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
@@ -164,29 +164,36 @@ When this session builds, it follows brief.md itself.
    counts). The threshold is measured once when review starts, on the head as
    first pushed; while that build is over the threshold, every round uses two reviewers on the
    same head. The orchestrator starts the two reviewer agents in parallel. Both are told to read
-   `review.md` (or a copy of it) and given the same inputs — the PR, the issue, the worktree and
-   the *review extras* setting — never the builder's account.
+   `review.md` (or a copy of it) and given the same inputs — the PR, the issue, the worktree, the
+   *review extras* setting and, on a re-review, the last reviewed head — never the builder's account.
    Reviewer A reads `review.md` as it is. Reviewer B is also told: "A second reviewer is reading
    this diff in parallel for correctness against the issue. Check what it is not briefed to: the
    tests against the acceptance criteria, the data flow from source to what is shown, hard rules
    and documented standards, and anything fragile under review (error paths, state). Report each
    finding with evidence as review.md asks; do not report style or naming." Neither sees the
    other's report. The orchestrator reads both reports, confirms each finding has its evidence,
-   drops duplicates, posts the confirmed findings on the PR as one round, and sends them to the
-   builder. Both reviewers' reports together count as one round for the two-round cap.
+   drops duplicates (where the two mark one finding differently, it is must fix), posts the
+   confirmed findings on the PR as one round, and handles them as every round does (below). Both reviewers' reports together count as one round for the two-round cap.
 
-   Each round: post the findings on the PR (`gh pr comment P --body-file -`). The reviewer marks
-   each one **must fix** or **nit** (review.md). Nits this session fixes itself; they never start
-   another round. A small must-fix finding (a few lines in one place, no new test) this session
-   fixes too, in either tier; the rest go to whoever built it. Once they are fixed, pass the
-   *quick check* setting (the *check* where there is none) and are pushed, have the reviewer — or
-   both reviewers in parallel, where the second reviewer applies — review the new head, given the
-   last reviewed head's commit: a re-review covers what changed since that commit and the earlier
-   findings, not the whole PR again. It is clean when a round finds no must-fix finding or, for a
-   light build, when its one round's findings are fixed and the *quick check* passes. A finding that is a decision (behaviour the issue does not define) goes to the owner at
-   once. After **two** rounds, if a finding survives a round or each round
-   keeps finding new must-fix ones in the same area, tell the owner before the next round; they decide
-   whether it goes on (section 6).
+   Each round: post the findings on the PR (`gh pr comment P --body-file -`), the comment starting
+   `Reviewed at <full sha>`: that commit is the round's reviewed head, and the next round is given
+   it. The reviewer marks each finding **must fix** or **nit** (review.md). A finding that is a
+   decision (behaviour the issue does not define) goes to the owner at once; neither this session
+   nor the builder settles it. Nits, and *small* must-fix findings (a few lines in one place, no new
+   test), this session fixes itself in either tier; nits never start another round. The rest go to
+   whoever built it, and this session commits its own fixes first, never while the builder is
+   working on the branch. Once the round's fixes pass the *quick check* setting (the *check* where
+   there is none) and are pushed:
+   - **A must-fix finding was found:** the reviewer — or both reviewers in parallel, where the
+     second reviewer applies — reviews the new head, given the last reviewed head: the earlier
+     findings and what changed since, not the whole PR again.
+   - **Only nits were found** (or, for a light build, its one round is done): the review is clean,
+     and the head carrying this session's fixes counts as the reviewed head in either tier. The
+     ready report lists those fix commits under **Checked**.
+
+   After **two** rounds, if a must-fix finding survives a round or each round keeps finding new
+   must-fix ones in the same area, tell the owner before the next round; they decide whether it
+   goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
    caught by the *check* on the default branch after each group of merges
@@ -262,9 +269,9 @@ The PR stays a draft through all of these, and the worktree is kept.
   failure. A flake is never explained away into "ready".
 - **The builder stalls, or stops without a PR:** read its report and the worktree. If what is left is
   light, this session finishes it; otherwise report to the owner what it learned.
-- **Review not clean after two rounds** (a finding that survives, or new ones in the same area
-  each round): report each unresolved finding with the reviewer's
-  evidence, the builder's answer, and what each round tried.
+- **Review not clean after two rounds** (a must-fix finding that survives, or new must-fix ones in
+  the same area each round): report each unresolved finding with the reviewer's evidence, the
+  answer of whoever fixed it, and what each round tried.
 
 A report of a stop uses the headings **What happened**, **Evidence**, **What it needs from you**,
 and **Where it is** (worktree, branch, PR), and goes on the issue as a `build-issue:` comment too.

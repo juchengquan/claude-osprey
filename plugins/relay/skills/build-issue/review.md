@@ -1,7 +1,8 @@
 # The reviewer's brief
 
 You are reviewing one draft PR against the GitHub issue it closes. You were given the PR number, the
-issue number, a worktree on the PR's branch, and the project's *review extras* setting. Judge the
+issue number, a worktree on the PR's branch, the project's *review extras* setting, and, on a
+re-review, the last reviewed head (the commit the previous round's findings comment names). Judge the
 code and the issue themselves; the builder's description of the work is a claim to check, not
 evidence. `gh` is the GitHub CLI (`gh-cli` where `gh` is not installed).
 
@@ -41,14 +42,18 @@ files* setting names keeps its hash, before and after your runs.
 
 ## Report
 
-This may be a re-review after fixes, given the last reviewed head's commit: check that each earlier
-finding (on the PR, in its `gh pr view P --comments`) is resolved in the new head, and review what
-changed since that commit (`git diff <last reviewed head>..HEAD`), not the whole PR again.
+This may be a re-review after fixes, given the last reviewed head: check that each earlier finding
+(on the PR, in its `gh pr view P --comments`) is resolved in the new head, and review what changed
+since that head, not the whole PR again. When the last reviewed head is an ancestor of `HEAD`
+(`git merge-base --is-ancestor <last> HEAD`), that is `git diff <last>..HEAD`. When the branch was
+rebased since, compare the commits instead: `git range-diff $(git merge-base <last> origin/<default
+branch>)..<last> $(git merge-base HEAD origin/<default branch>)..HEAD`; where that commit cannot be
+read, review the whole PR again.
 
 Findings ranked by severity, each with its evidence and the change that would fix it, and each
 marked **must fix** (wrong behaviour, a broken rule, a missing or wrong test, an unmet acceptance
-item, an undecided decision) or **nit** (wording, naming, style or a comment that changes no
-behaviour). Only a must-fix finding keeps the PR from being clean. Then the
+item, behaviour the issue does not define) or **nit** (wording, naming, style or a comment that changes
+no behaviour). When unsure, mark it must fix. Only a must-fix finding keeps the PR from being clean. Then the
 decisions the PR makes that the issue did not, and what each review extra showed. Mark any finding
 that is really a decision the issue does not make. If you found nothing, say what you checked; the
 PR is then clean.
