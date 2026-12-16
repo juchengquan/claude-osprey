@@ -44,7 +44,7 @@ Follow [after-merge.md](after-merge.md): confirm the merge commit is on the defa
 the merge on the issue, clean up, and rebase the PRs stacked on it.
 
 A stacked PR merges on the same word only when the owner said so for it too ("merge the stack"),
-and only when its rebase had no conflicts and its gate passed again with nothing found; its new head
+and only when its rebase had no conflicts and its gate passed again with nothing found, nits included; its new head
 becomes its ready commit. Otherwise report it ready again and wait.
 
 No deploy follows a merge unless the owner asks, and no deploy runs until the head it leaves in

@@ -19,8 +19,8 @@ directory; never a shared `/tmp`, where another build's files sit beside yours.
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
 before you report. Other builds share this machine: run the tests of what you change, one file at a
 time, as you work, and the *quick check* before handing over and after each review fix. Once the
-review is clean, run the whole *check* once on the reviewed head (for a light build, the head that
-carries its fixes), where the project records its runs (else the gate runs it on the pushed head),
+review is clean, run the whole *check* once on the clean head (the reviewed head plus any fixes
+made after the clean round), where the project records its runs (else the gate runs it on the pushed head),
 with the *extra tests* in the same heavy ticket. Every run of the *check*, the *quick check* and the
 *extra tests* goes through the *heavy checks* setting where there is one; a per-file test run goes
 direct. Until the review is clean the *quick check* is what proves the tree, so where there is one

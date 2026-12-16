@@ -128,16 +128,9 @@ npx skills add juchengquan/claude-osprey --skill file-issue --skill build-issue 
 
 Install them one way per agent: in Claude Code, the plugin alone, or each skill appears twice.
 
-### Testing a change to it
-
-`plugins/relay/tests/dry-run.sh` runs the skills from this checkout against a scratch repository
-with a local origin and a stand-in GitHub CLI, and checks what they did. Nothing reaches GitHub,
-but each scenario is a real model call; `dry-run.sh --list` names them, with which run by default.
-
 ## Changing a plugin
 
 An installed plugin stays on its `version` until that changes, so every change to a plugin bumps
 the `version` in its `.claude-plugin/plugin.json`. Before pushing, run `tools/validate.sh`: it checks
 that Claude Code accepts the marketplace and every plugin, that the `skills` CLI finds every skill,
 and that every plugin the branch changes has a new version.
-A change to `relay`'s behaviour comes with a dry-run scenario that shows it.
