@@ -151,7 +151,7 @@ When this session builds, it follows brief.md itself.
    change in one area of about 300 lines or fewer that reaches no hard rule, *heavy area*, stored
    data or security. **Light:** one focused review round; this session fixes its nits and small
    must-fix findings itself and checks them with the *quick check*, without another round. **Full:** up to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer, no decision the issue had not made)
-   that a builder agent built may skip review. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
+   that a builder agent built may skip review, unless the *review tiers* setting rules it out. The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the
    PR number, the issue number, the worktree, and the *review extras* setting, and on a re-review the last
    reviewed head (below); never the builder's account of the work. Where the `code-review` skill is installed AND the repository is set up for
    it (its `## Agent skills` block exists), it can run beside review.md.
@@ -184,16 +184,16 @@ When this session builds, it follows brief.md itself.
    whoever built it, and this session commits its own fixes first, never while the builder is
    working on the branch. Once the round's fixes pass the *quick check* setting (the *check* where
    there is none) and are pushed:
-   - **A must-fix finding was found:** the reviewer — or both reviewers in parallel, where the
+   - **A full build's round found a must-fix finding:** the reviewer — or both reviewers in parallel, where the
      second reviewer applies — reviews the new head, given the last reviewed head: the earlier
      findings and what changed since, not the whole PR again.
-   - **Only nits were found** (or, for a light build, its one round is done): the review is clean,
-     and the head carrying this session's fixes counts as the reviewed head in either tier. The
-     ready report lists those fix commits under **Checked**.
+   - **Nothing or only nits were found, or the build is light** (its one round is done): the
+     review is clean. The head carrying this session's fixes is the **clean head**: the *check*
+     and the merge rest on it, in either tier; the ready report lists those fix
+     commits under **Checked**.
 
-   After **two** rounds, if a must-fix finding survives a round or each round keeps finding new
-   must-fix ones in the same area, tell the owner before the next round; they decide whether it
-   goes on (section 6).
+   After **two** rounds with a must-fix finding still open, tell the owner before the next round;
+   they decide whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
    caught by the *check* on the default branch after each group of merges
@@ -269,8 +269,7 @@ The PR stays a draft through all of these, and the worktree is kept.
   failure. A flake is never explained away into "ready".
 - **The builder stalls, or stops without a PR:** read its report and the worktree. If what is left is
   light, this session finishes it; otherwise report to the owner what it learned.
-- **Review not clean after two rounds** (a must-fix finding that survives, or new must-fix ones in
-  the same area each round): report each unresolved finding with the reviewer's evidence, the
+- **Review not clean after two rounds** (a must-fix finding still open): report each unresolved finding with the reviewer's evidence, the
   answer of whoever fixed it, and what each round tried.
 
 A report of a stop uses the headings **What happened**, **Evidence**, **What it needs from you**,
