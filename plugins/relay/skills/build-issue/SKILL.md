@@ -192,8 +192,8 @@ When this session builds, it follows brief.md itself.
      and the merge rest on it, in either tier; the ready report lists those fix
      commits under **Checked**.
 
-   After **two** rounds with a must-fix finding still open, tell the owner before the next round;
-   they decide whether it goes on (section 6).
+   When a full build's second round finds a must-fix finding, tell the owner before a third round,
+   whoever fixes it and whether or not it is fixed yet; they decide whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands; a default branch that has moved
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
    caught by the *check* on the default branch after each group of merges
@@ -269,7 +269,7 @@ The PR stays a draft through all of these, and the worktree is kept.
   failure. A flake is never explained away into "ready".
 - **The builder stalls, or stops without a PR:** read its report and the worktree. If what is left is
   light, this session finishes it; otherwise report to the owner what it learned.
-- **Review not clean after two rounds** (a must-fix finding still open): report each unresolved finding with the reviewer's evidence, the
+- **Review not clean after two rounds** (the second round found a must-fix finding, fixed or not): report each unresolved finding with the reviewer's evidence, the
   answer of whoever fixed it, and what each round tried.
 
 A report of a stop uses the headings **What happened**, **Evidence**, **What it needs from you**,
