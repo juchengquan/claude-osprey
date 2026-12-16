@@ -28,7 +28,7 @@ Paths may move; the interfaces are the contract.>
 
 ## Acceptance
 
-- [ ] <one behaviour, checkable by a test or a command>
+- [ ] <one behaviour, checkable by a test or a command — name the test or command that proves it>
 - [ ] <the project's check passes, and any generated files or must-change-together areas the
       change reaches are updated>
 

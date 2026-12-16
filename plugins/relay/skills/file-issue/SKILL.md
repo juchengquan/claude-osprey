@@ -37,7 +37,8 @@ separate issues.
 Use the *issue template* setting where the project has one; otherwise
 [template.md](template.md). The plain part is for the owner: what they will see, in their words.
 The technical part is for the builder: behaviour, the interfaces involved, where it lives, and
-acceptance criteria each checkable by a test or a command. Use the glossary's terms.
+acceptance criteria each checkable by a test or a command, naming the test or command that proves
+it. Use the glossary's terms.
 
 File it with `gh issue create --title "<title>" --body-file -`, ending the body with the
 *sign-off* setting's lines. No bare `@name` anywhere on GitHub.
