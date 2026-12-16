@@ -8,17 +8,14 @@ Issues here are filed, built and merged through the relay skills in `plugins/rel
 
 - **Check:** `bash tools/validate.sh` (marketplace and every plugin validate; the skills CLI
   lists every skill; every changed plugin has a new version).
-- **Extra tests:** `bash plugins/relay/tests/dry-run.sh` with no scenario — the default set,
-  about $3 of real model calls — once on the reviewed head for a change to a skill under
-  `plugins/*/skills/`. The opt-in scenarios (`--list`: `light-build`, `behind-main`, `ci-fails`,
-  about $0.50–1 each) run only on the owner's word. A change to relay's behaviour comes with a
-  dry-run scenario that shows it.
+- **Extra tests:** none required. `bash plugins/relay/tests/dry-run.sh` (the default set, about
+  $3 of real model calls; `--list` names the opt-in scenarios, about $0.50–1 each) runs only on
+  the owner's word. A change to relay's behaviour comes with a dry-run scenario that shows it.
 - **Worktree setup:** none.
 - **Protected paths:** none; the installed copy under `~/.claude/plugins/cache/` is never edited.
 - **Hard rules:**
-  > A dry run makes real, paid model calls: never more than one at a time, never the opt-in
-  > scenarios or a whole build without the owner's word in that conversation, and none while
-  > another heavy run (a flock check, another dry run) is going.
+  > A dry run makes real, paid model calls: never more than one at a time, and never without
+  > the owner's word in that conversation.
   > No test or dry run reaches GitHub: they use the stand-in `gh` fixture and a scratch
   > repository in a temporary directory.
   > Every change to a plugin bumps its `.claude-plugin/plugin.json` version; `tools/validate.sh`
