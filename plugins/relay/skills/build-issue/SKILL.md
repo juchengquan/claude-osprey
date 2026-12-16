@@ -269,7 +269,7 @@ The PR stays a draft through all of these, and the worktree is kept.
   failure. A flake is never explained away into "ready".
 - **The builder stalls, or stops without a PR:** read its report and the worktree. If what is left is
   light, this session finishes it; otherwise report to the owner what it learned.
-- **Review not clean after two rounds** (the second round found a must-fix finding, fixed or not): report each unresolved finding with the reviewer's evidence, the
+- **Review not clean after two rounds** (the second round found a must-fix finding, fixed or not): report each of the second round's must-fix findings and whether it is fixed, with the reviewer's evidence, the
   answer of whoever fixed it, and what each round tried.
 
 A report of a stop uses the headings **What happened**, **Evidence**, **What it needs from you**,
