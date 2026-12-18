@@ -55,6 +55,12 @@ deploy. It covers a build that ends the gate full only when the owner's words sa
 merge #N, full tier too"): add `merge-on-ready-full-tier` instead. After approval the body is never
 edited: decisions taken later go on the issue as comments, and an edited body needs approving again.
 
+**New scope.** More asked for while a PR is in flight is a new request, built as its own PR: stacked
+on the PR in flight where it depends on it (its worktree cut from that PR's branch and its PR based
+on it; [after-merge.md](after-merge.md) section 3 rebases it when that one merges), else from the
+default branch. It goes in the PR in flight only when the owner's words say "this PR" or "same PR";
+it is then a decision taken later, recorded as above. Either way, tell the owner which you are doing.
+
 A build that starts without the owner's word in this conversation (taking over a build, or "build
 the approved ones") reads [resume.md](resume.md) **Approval** first.
 
@@ -170,6 +176,11 @@ counts as delivered only once a report handles it.
      neither this session nor the builder settles it.
    - Nits and *small* must-fix findings (a few lines in one place, no new test) this session fixes
      itself, in either tier; nits never start another round.
+   - A **nit (fails safe)** ([review.md](review.md) **Report**) this session fixes itself too,
+     whatever its size. A fix in code gets a test seen failing without it, and the *check* on the
+     clean head covers both (item 3); the ready report lists each such fix and its test under
+     **Checked**. Like every nit, it never starts a round, and it never counts toward the two-round
+     cap.
    - The rest go to whoever built it; this session commits its own fixes first, never while the
      builder is working on the branch. When the next round is already due (a full build's first
      round found a must-fix finding, or the owner said a further round goes on) and runs with one
@@ -226,7 +237,8 @@ counts as delivered only once a report handles it.
    [docs-only.md](docs-only.md) exempts.
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
-   - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
+   - **Checked**: each check, who ran it, and its evidence; the review rounds, what each found, and
+     what each reviewer reported it left unchecked
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
      when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
      the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
