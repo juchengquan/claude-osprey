@@ -15,7 +15,14 @@ what is shown, hard rules and documented standards, and anything fragile under r
 state). Report each finding with evidence as review.md asks; do not report style or naming."
 Neither sees the other's report.
 
-**The round.** The orchestrator reads both reports, confirms each finding has its evidence, drops
-duplicates (where the two mark one finding differently, it is must fix), posts the confirmed
-findings on the PR as one round, and handles them as every round does. Both reports together count
-as one round for the two-round cap.
+**The round.** The orchestrator confirms each finding has its evidence as each report arrives, and
+drops duplicates (where the two mark one finding differently, the stricter mark holds: must fix,
+then nit (fails safe), then nit). Fixes start on the first report. The builder's findings are those
+SKILL.md section 5, item 1 gives it (not a decision, not this session's own). When the first report
+has any, they are sent at once, told that a second part follows, and the second part (the second
+report's, or "none") is always sent when that report arrives; when only the second report has any,
+they are sent alone. The builder pushes once, with both. This session's own fixes from either report
+wait for that push and go on top of it, before the next round starts or the clean head is named;
+when neither report gave the builder anything, this session commits them at once. Once both reports
+are in, the orchestrator posts the confirmed findings on the PR as one round and handles them as
+every round does. Both reports together count as one round for the two-round cap.
