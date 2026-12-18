@@ -48,10 +48,10 @@ Stop the same way when investigation shows the issue's plan will not work as wri
 - **Must change together:** every area the setting pairs with your change, changed in this PR.
 - **Mutation check** for every guard or rule you add, in a **scratch copy** of the tree (outside
   the worktree, deleted afterwards): undo the guard there, run the tests there, and record which
-  fail. The worktree's files stay exactly as committed. The first build checks every guard it adds;
-  a review fix round checks only the guards that round added or changed. One round's mutation
-  checks take at most the *mutation time limit* setting (default 20 minutes); the guards left when
-  it runs out are listed in the report as unchecked. A run naming more than one test file goes
+  fail. The worktree's files stay exactly as committed. The first build checks every guard it adds.
+  A review fix round checks only the guards that round added or changed, within the *mutation time
+  limit* setting (default 20 minutes); the guards left when it runs out are listed in the report as
+  unchecked. A run naming more than one test file goes
   through the *heavy checks* setting where there is one, as building checks do.
 - **Private copies of outside services** that a test starts (a database, a local AI service, a
   daemon) run with their own home and data in a temporary directory and no outbound network, so a
@@ -87,12 +87,20 @@ the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
 
 ## Review fix rounds
 
-When you are sent a round's findings with the re-review's inputs, the next round is already due.
-Once your fixes pass the *quick check* (the *check* where there is none) and are pushed, start the
-re-review yourself: a separate reviewer agent told to read `review.md`, beside this brief, and given
-exactly the inputs you were sent (the last reviewed head, the PR, the issue or spec, the worktree,
-the *review extras* setting), never your account of the fixes. End with its report, unchanged; the
-orchestrator posts it and decides each finding. Where you cannot start agents, end with one line,
+When you are sent a round's findings and told to start the next round, with its number and the
+re-review's inputs, that round is due. Once your fixes pass the *quick check* (the *check* where
+there is none) and are pushed, start it:
+1. From the worktree, record its start: `gate.sh started N review-round-<k> "the PR's findings
+   comment for that head (Reviewed at <pushed sha>)"`, `gate.sh` beside this brief.
+2. Start a reviewer: a new agent, not a fork of yourself, told to read `review.md`, beside this
+   brief, and given only the inputs you were sent (the last reviewed head, the PR, the issue or
+   spec, the worktree, the *review extras* setting), never your account of the fixes.
+3. End with its report, unchanged; the orchestrator posts it, decides each finding and counts the
+   rounds.
+
+Start only the round you were told to start: the cap on rounds is the orchestrator's, and a third
+round is the owner's word. Where you were not told to start one, cannot start agents, or cannot read
+`review.md` and `gate.sh` beside this brief, end instead with one line,
 `fixes pushed at <sha>; re-review due`, and the orchestrator starts it.
 
 ## Report back

@@ -73,7 +73,8 @@ reads the report       ◄──  what it does, what was checked, decisions to c
   that word with the approval: a light PR with nothing for you to confirm then merges at ready (a
   full one too, when you add "full tier too"), and anything else waits for "merge" as usual. Ask
   for a change as a PR with no issue and the agent first posts a short spec on a draft PR, with its
-  open questions and a recommendation for each, and builds once you answer. **"What's in
+  open questions and a recommendation for each, and builds once you answer (at once when there are
+  none). **"What's in
   flight?"** lists each build; **"deploy and check"** deploys and shows the checks.
 
 The issue's `build-issue:` comments are the record of each build, so a fresh session can pick up

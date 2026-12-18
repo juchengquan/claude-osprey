@@ -6,11 +6,12 @@ evidence). Nothing else is merged on it.
 
 ## Merge on ready
 
-Reached from SKILL.md section 5, item 6, when the issue's latest approval comment ends
-`merge on ready`: that is the owner's "merge" given in advance. It holds only when the approval's
-fingerprint matches the body now (`<skill dir>/gate.sh approval N` exits 0), and the PR merges at
-the gate's end, without waiting, only if all of these hold:
-- it ended the gate light, or full where the approval ends `merge on ready, full tier too`, and it
+Reached from SKILL.md section 5, item 6, when the issue's latest approval comment says
+`merge on ready` (for a PR with no issue, its `Decisions` comment, [spec.md](spec.md)): that is the
+owner's "merge" given in advance. An issue's approval holds only when its fingerprint matches the
+body now (`<skill dir>/gate.sh approval N` exits 0), and the PR merges at the gate's end, without
+waiting, only if all of these hold:
+- it ended the gate light, or full where the approval says `merge on ready, full tier too`, and it
   was reviewed (a trivial PR that skipped review waits for "merge");
 - every gate item has its evidence;
 - the report has nothing under **Decisions to confirm** and no **Look at yourself**;

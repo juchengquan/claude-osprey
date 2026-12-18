@@ -26,17 +26,20 @@
 #                                   make <label> where it is missing, add it, and comment
 #                                   "build-issue: approved by the owner on <date> ("<words>"); body <fp>",
 #                                   ending "; merge on ready" with merge-on-ready, or
-#                                   "; merge on ready, full tier too" with merge-on-ready-full-tier.
+#                                   "; merge on ready, full tier too" with merge-on-ready-full-tier,
+#                                   which the owner's words must say ("full tier", in any case).
 #                                   <fp> is the first 12 hex digits of the sha256 of the body
 #                                   exactly as gh prints it
 #   gate.sh approval N              does issue N's latest approval comment hold: is its <fp> the
 #                                   body's now? Says whether it ends "; merge on ready" (", full
-#                                   tier too")
+#                                   tier too"). Only comments from accounts GitHub marks OWNER,
+#                                   MEMBER or COLLABORATOR count
 #   gate.sh claim N <branch> <worktree>
 #                                   assign issue N to @me; comment
 #                                   "build-issue: building on <branch> in <worktree>"
 #   gate.sh started N <run> [<where>]
-#                                   from the build's worktree, as a long run on its HEAD starts:
+#                                   from the build's worktree (never on the default branch), as a
+#                                   long run on its HEAD starts:
 #                                   comment "build-issue: <run> on <HEAD sha>; output <where>".
 #                                   Without <where> (a command run), <where> is the log
 #                                   <git dir>/relay/<run>-<short sha>.log: its directory is made,
@@ -65,7 +68,9 @@
 #
 # Exit codes: 0 done; 1 a condition failed or a call failed, as one line starting "gate:", and
 # nothing after it ran; 2 a usage error or a missing tool; 3 (uptodate only) rebase.
-# <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
+# A comment that is already the issue's latest "build-issue:" comment, word for word, is not
+# posted again: it says "already recorded", so a rerun after a failure is safe. A group names each
+# PR once. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
 # GitHub, polled every GATE_INTERVAL seconds (default 5); GATE_CALL_LIMIT (default 60) bounds
 # each gh call and each git call that reaches origin. Needs git and gh (or gh-cli); approve and
 # approval need shasum too.
@@ -158,8 +163,17 @@ confirm_merged() {
 rebase() { echo "rebase: $*"; exit 3; }
 # comment N <body>: post it on issue N, and say so
 comment() {
+  if recorded "$1" "$2"; then echo "already recorded on issue $1: $2"; return; fi
   bounded "$GH" issue comment "$1" --body "$2" >/dev/null || die "commenting on issue $1 failed: $(why)"
   echo "commented on issue $1: $2"
+}
+# recorded N <body>: is <body> already issue N's latest build-issue: comment, word for word?
+recorded() {
+  local l
+  l=$(bounded "$GH" issue view "$1" --json comments \
+        -q '[.comments[].body | select(startswith("build-issue:"))] | last // ""') ||
+    die "could not read issue $1's comments: $(why)"
+  [ "$l" = "$2" ]
 }
 # fingerprint N: sets fp, the first 12 hex digits of the sha256 of issue N's body as gh prints it,
 # hashed byte for byte (a body's own trailing newlines count)
@@ -172,11 +186,13 @@ fingerprint() {
 # branch>), printed in landing order with those that left; sets gp, gn, gc (PR, issue, merge
 # commit, in landing order), last, and grp (the group's text, empty for one)
 group() {
-  local pair p n s st c i
+  local pair p n s st c i seen=
   [ $# -ge 1 ] || usage "a group needs at least one <P>:<N>"
   [ $# -le 3 ] || usage "a group is at most three PRs, not $#"
   for pair in "$@"; do
     [[ $pair =~ ^[0-9]+:[0-9]+$ ]] || usage "each PR in a group is <P>:<N>, the PR and its issue, not '$pair'"
+    [[ " $seen " == *" ${pair%%:*} "* ]] && usage "PR ${pair%%:*} is named twice in the group"
+    seen+=" ${pair%%:*}"
   done
   default_branch
   fetch
@@ -280,7 +296,10 @@ approve)
   if [ $# -eq 5 ]; then
     case $5 in
       merge-on-ready) mor="; merge on ready";;
-      merge-on-ready-full-tier) mor="; merge on ready, full tier too";;
+      merge-on-ready-full-tier)
+        [[ $(tr '[:upper:]' '[:lower:]' <<<"$W") == *"full tier"* ]] ||
+          usage "merge-on-ready-full-tier needs the owner's words to say \"full tier\", and '$W' does not"
+        mor="; merge on ready, full tier too";;
       *) usage "approve's last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$5'";;
     esac
   fi
@@ -295,7 +314,8 @@ approval)
   [ $# -eq 1 ] || usage "approval needs an issue number"
   N=$1
   a=$(bounded "$GH" issue view "$N" --json comments \
-        -q '[.comments[].body | select(startswith("build-issue: approved"))] | last // ""') ||
+        -q '[.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .body
+             | select(startswith("build-issue: approved"))] | last // ""') ||
     die "could not read issue $N's comments: $(why)"
   [ -n "$a" ] || die "issue $N has no approval comment; ask the owner to approve it as it reads now"
   re='; body ([0-9a-f]{12})(; merge on ready(, full tier too)?)?[[:space:]]*$'
@@ -318,6 +338,8 @@ started)
   [ $# -eq 3 ] || [[ $R =~ ^[A-Za-z0-9._-]+$ ]] ||
     usage "a command run's name becomes its log file name: letters, digits, '.', '_' and '-' only, not '$R'"
   sha=$(git rev-parse --verify -q HEAD 2>"$errf") || die "no HEAD here; run started from the build's git worktree: $(why)"
+  default_branch
+  [ "$(git rev-parse --abbrev-ref HEAD)" = "$db" ] && die "this worktree is on $db, the default branch; run started from the build's worktree"
   if [ $# -eq 3 ]; then where=$3
   else
     gd=$(git rev-parse --absolute-git-dir) && mkdir -p "$gd/relay" 2>"$errf" || die "could not make the log directory: $(why)"
@@ -371,10 +393,13 @@ record)
   for i in "${!gc[@]}"; do
     c="build-issue: merged in PR #${gp[i]} as ${gc[i]}; $res"
     [ -n "$grp" ] && c+="; $grp; ${gc[i]} is this issue's merge"
-    bounded "$GH" issue comment "${gn[i]}" --body "$c" >/dev/null ||
-      die "commenting on issue ${gn[i]} failed: $(why)${posted:+; already recorded on $posted}"
+    if recorded "${gn[i]}" "$c"; then echo "already recorded on issue ${gn[i]}: $c"
+    else
+      bounded "$GH" issue comment "${gn[i]}" --body "$c" >/dev/null ||
+        die "commenting on issue ${gn[i]} failed: $(why)${posted:+; already recorded on $posted}"
+      echo "commented on issue ${gn[i]}: $c"
+    fi
     posted+="${posted:+, }issue ${gn[i]}"
-    echo "commented on issue ${gn[i]}: $c"
   done
   ;;
 cleanup)

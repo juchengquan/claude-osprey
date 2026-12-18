@@ -172,10 +172,12 @@ counts as delivered only once a report handles it.
      itself, in either tier; nits never start another round.
    - The rest go to whoever built it; this session commits its own fixes first, never while the
      builder is working on the branch. When the next round is already due (a full build's first
-     round found a must-fix finding, or the owner said a further round goes on), send the builder
-     the re-review's inputs with the findings: it starts the re-review itself once its fixes pass
-     and are pushed, or says so in one line and this session starts it at once
-     ([brief.md](brief.md) **Review fix rounds**). Its reviewer's report comes back here unchanged.
+     round found a must-fix finding, or the owner said a further round goes on) and runs with one
+     reviewer, the builder agent may start it: send it the findings, the round's number and the
+     re-review's inputs, and tell it to start that round ([brief.md](brief.md) **Review fix
+     rounds**). Its reviewer's report comes back here unchanged; a builder that ends
+     `re-review due` instead has this session start the round at once. A round with two reviewers
+     ([second-reviewer.md](second-reviewer.md)) always starts here.
 
    Once the round's fixes pass the *quick check* setting (the *check* where there is none) and are
    pushed:
@@ -237,8 +239,8 @@ counts as delivered only once a report handles it.
      (`git merge-tree --write-tree --name-only origin/<a> origin/<b>`)
 
    End by saying the PR merges when the owner says "merge". When the issue's latest approval
-   comment says `merge on ready`, read [merge.md](merge.md) **Merge on ready** before sending the
-   report: the PR may merge now.
+   comment (for a PR with no issue, its `Decisions` comment) says `merge on ready`, read
+   [merge.md](merge.md) **Merge on ready** before sending the report: the PR may merge now.
 
 The gate is done when every item above has its evidence, on the head commit that will merge.
 

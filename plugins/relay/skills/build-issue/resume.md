@@ -5,8 +5,10 @@
 A build that starts without the owner's word in this conversation (taking over a build, or "build
 the approved ones") rests on the latest approval comment, its `merge on ready` included:
 `<skill dir>/gate.sh approval N` says whether its fingerprint matches the body now, and whether it
-ends `merge on ready`. If the body changed since, which voids both, or there is no approval, show
-the owner the issue as it reads and ask for approval; build nothing until they give it.
+says `merge on ready`. If the body changed since, which voids both, or there is no approval, show
+the owner the issue as it reads and ask for approval; build nothing until they give it. A PR with
+no issue has no approval to check: its `Spec` and `Decisions` comments stand in for it
+([spec.md](spec.md)).
 
 ## Taking over
 

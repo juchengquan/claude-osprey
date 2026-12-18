@@ -11,10 +11,16 @@ the recorded decisions. Wherever the rest of the skill names issue N, use the PR
    the owner; acceptance items, each naming the test or command that checks it, as `file-issue`'s
    section 2 says; and the open questions, found and put as its section 1 says
    (`<skill dir>/../file-issue/SKILL.md`), each with your recommendation.
-3. **Ask** the owner the open questions. Record their answers on the PR as one comment starting
-   `Decisions`, quoting them. Only then does the builder start (section 4), given the PR in place of
-   the issue, with links to the spec and the decisions comment.
+3. **Ask** the owner the open questions, and record on the PR one comment starting `Decisions`,
+   quoting them: their answers, and `merge on ready` when their words asking for the PR said to
+   merge it when ready ("build and merge"), `merge on ready, full tier too` only when they also said
+   "full tier too". Only then does the builder start (section 4), given the PR in place of the
+   issue, with links to the spec and the decisions comment. A spec with no open questions is still
+   posted, and the builder starts at once, with a `Decisions` comment only when there is a merge on
+   ready to record.
 
 Then follow section 1 from **Claim**, and sections 2, 4, 5 and 6. Decisions that come up later go to
-the owner at once (section 5). With no approval comment, the PR never merges on ready: it waits for
-"merge".
+the owner at once (section 5). The `Spec` and `Decisions` comments stand in for the approval: the
+PR gets no approval label or approval comment, and taking it over or reporting on it reads them
+instead. It waits for "merge" unless its `Decisions` comment says `merge on ready`; then
+[merge.md](merge.md) **Merge on ready** applies, with that comment in place of the approval.
