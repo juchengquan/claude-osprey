@@ -15,16 +15,85 @@
 #                                   failure after marking it ready, it goes back to draft.
 #   gate.sh merge P <head>          squash-merge PR P pinned to <head>; confirm the merge
 #                                   commit is on the default branch; print it last
-#   gate.sh merged P                confirm only, for a PR merged elsewhere
+#   gate.sh merged P [N]            confirm only, for a PR merged elsewhere or already confirmed;
+#                                   with N, comment on issue N
+#                                   "build-issue: merged in PR #P as <merge commit>"
 #   gate.sh cleanup <worktree> <branch>
 #                                   from outside the worktree: remove it, the local branch and
 #                                   the remote branch, saying which were already gone
+#   gate.sh approve N <label> <date> <owner's words> [merge-on-ready | merge-on-ready-full-tier]
+#                                   record the owner's approval of issue N's body as it reads now:
+#                                   make <label> where it is missing, add it, and comment
+#                                   "build-issue: approved by the owner on <date> ("<words>"); body <fp>",
+#                                   ending "; merge on ready" with merge-on-ready, or
+#                                   "; merge on ready, full tier too" with merge-on-ready-full-tier,
+#                                   which the owner's words must say ("full tier", in any case).
+#                                   <fp> is the first 12 hex digits of the sha256 of the body
+#                                   exactly as gh prints it
+#   gate.sh approval N              does issue N's latest approval comment hold: is its <fp> the
+#                                   body's now? Says whether it ends "; merge on ready" (", full
+#                                   tier too"). Only comments from accounts GitHub marks OWNER,
+#                                   MEMBER or COLLABORATOR count
+#   gate.sh claim N <branch> <worktree>
+#                                   assign issue N to @me; comment
+#                                   "build-issue: building on <branch> in <worktree>"
+#   gate.sh started N <run> [<where>]
+#                                   from the build's worktree (never on the default branch), as a
+#                                   long run on its HEAD starts:
+#                                   comment "build-issue: <run> on <HEAD sha>; output <where>".
+#                                   Without <where> (a command run), <where> is the log
+#                                   <git dir>/relay/<run>-<short sha>.log: its directory is made,
+#                                   and it is printed last. Posted each time, even when the same
+#                                   text is already the latest, so it gives the rerun's start time
+#   gate.sh decide P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier
+#                                   | no-merge-on-ready]
+#                                   for PR P with no issue, after its Spec comment (one whose first
+#                                   word is "Spec"): comment "Decisions" on a line of its own, then
+#                                   <answers> (may be empty when a merge word is given), then:
+#                                   for merge on ready, the line
+#                                   "build-issue: approved by the owner on <date> ("<words>"); spec <sfp>; merge on ready"
+#                                   (", full tier too" with merge-on-ready-full-tier, which the
+#                                   owner's words must say; the words are never empty). <sfp> is the
+#                                   first 12 hex digits of the sha256 of the latest Spec comment
+#                                   exactly as gh prints it. With no-merge-on-ready, the line
+#                                   "build-issue: no merge on ready, by the owner on <date>". With
+#                                   neither, the latest Decisions comment's merge on ready line, as
+#                                   it is, carried over
+#   gate.sh decisions P             does PR P's merge on ready hold: does its latest Decisions
+#                                   comment (first line "Decisions") record it, say "full tier" for
+#                                   the full tier, and is its <sfp> the latest Spec comment's now?
+#                                   Reads only
+#   gate.sh landed <P>:<N> ...      a group of at most three merges, each PR P with its issue N:
+#                                   which landed (MERGED, its merge commit on the default branch),
+#                                   in landing order; which left the group; the group's text
+#                                   ("group from ... is this issue's merge" without the last part)
+#                                   when more than one landed; the last landed merge commit, last
+#   gate.sh record <form> <last> [<form args>] <P>:<N> ...
+#                                   the group check's result, on the issue of every landed PR in
+#                                   landing order, as "build-issue: merged in PR #P as <its merge>;
+#                                   <result>[; <group>]"; <last> must still be the group's last
+#                                   landed merge. <form args> and <result> by form:
+#     green <record> <log>          main at <last> checks ok (record <record>, log <log>)
+#     already-checked <record> <log> <checked head>
+#                                   the same, then ", tree already checked", with
+#                                   " (same tree as <checked head>)" when that is not <last>
+#     red <what> <log> <first red>  main at <last> checks fails at <first red> — <what> (log <log>);
+#                                   <first red> - leaves out "at <first red>"
+#     superseding <green> <record> <log> <red>
+#                                   main at <green> checks ok (record <record>, log <log>),
+#                                   superseding the red at <red>; <green> must contain <red>
+#     not-run <why>                 main check at <last> not run (<why>); group unchecked
+#     docs-only                     docs-only group at <last>, no main check
 #
 # Exit codes: 0 done; 1 a condition failed or a call failed, as one line starting "gate:", and
 # nothing after it ran; 2 a usage error or a missing tool; 3 (uptodate only) rebase.
-# <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
+# Only comments from accounts GitHub marks OWNER, MEMBER or COLLABORATOR are read. A comment that
+# is already the issue's latest "build-issue:" comment, word for word, is not posted again (started
+# aside): it says "already recorded", so a rerun after a failure is safe. A group names each PR and
+# each issue once. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
 # GitHub, polled every GATE_INTERVAL seconds (default 5); GATE_CALL_LIMIT (default 60) bounds
-# each gh call and each git call that reaches origin. Needs git and gh (or gh-cli).
+# each gh call and each git call that reaches origin. Needs git and gh (or gh-cli); approve and
+# approval need shasum too.
 set -u
 undo=
 usage() { echo "gate: $*; see the top of $0" >&2; exit 2; }
@@ -69,7 +138,7 @@ die() {
   fi
   echo "gate: $m" >&2; exit 1
 }
-full_sha() { [[ $1 =~ ^[0-9a-f]{40}$ ]] || usage "<head> must be a full 40-character sha, not '$1'"; }
+full_sha() { [[ $1 =~ ^[0-9a-f]{40}$ ]] || usage "${2:-<head>} must be a full 40-character sha, not '$1'"; }
 fetch() { bounded git fetch -q origin || die "git fetch origin failed: $(why)"; }
 default_branch() {
   db=$(bounded "$GH" repo view --json defaultBranchRef -q .defaultBranchRef.name) && [ -n "$db" ] ||
@@ -110,9 +179,103 @@ confirm_merged() {
   git merge-base --is-ancestor "$m" "origin/$db" 2>/dev/null ||
     die "PR $1's merge commit $m is not on origin/$db"
   echo "PR #$1 merged as $m, on origin/$db"
-  echo "$m"
 }
 rebase() { echo "rebase: $*"; exit 3; }
+# comment N <body>: post it on issue N, and say so
+comment() {
+  if recorded "$1" "$2"; then echo "already recorded on issue $1: $2"; return; fi
+  post "$1" "$2"
+}
+# post N <body>: post it on issue (or PR) N, and say so
+post() {
+  bounded "$GH" issue comment "$1" --body "$2" >/dev/null || die "commenting on issue $1 failed: $(why)"
+  echo "commented on issue $1: $2"
+}
+# latest N <test>: the latest comment on issue or PR N whose body passes the jq <test>, from an
+# account GitHub marks OWNER, MEMBER or COLLABORATOR; an empty line when there is none
+latest() {
+  bounded "$GH" issue view "$1" --json comments -q "[.comments[]
+    | select(.authorAssociation == \"OWNER\" or .authorAssociation == \"MEMBER\" or .authorAssociation == \"COLLABORATOR\")
+    | .body | select($2)] | last // \"\""
+}
+# the tests that pick a Spec comment (it starts `Spec:`, or its first line is Spec) and a Decisions
+# comment (its first line is Decisions, as decide writes it): "Specifically", "Spec looks fine"
+# and "Decisions look fine" are none of them
+is_spec='(split("\n")[0] | test("^Spec(:|[[:space:]]*$)"))'
+is_decisions='(split("\n")[0] | test("^Decisions[[:space:]]*$"))'
+
+# recorded N <body> [<more>]: is <body> already issue N's latest build-issue: comment, word for
+# word? A failure to read says <more> after why
+recorded() {
+  local l
+  l=$(latest "$1" 'startswith("build-issue:")') || die "could not read issue $1's comments: $(why)${3:-}"
+  [ "$l" = "$2" ]
+}
+# full_tier <words>: do the owner's words say "full tier", in any case?
+full_tier() { [[ $(tr '[:upper:]' '[:lower:]' <<<"$1") == *"full tier"* ]]; }
+# merge_word <word> <owner's words>: sets mor from merge-on-ready or merge-on-ready-full-tier
+merge_word() {
+  case $1 in
+    merge-on-ready) mor="; merge on ready";;
+    merge-on-ready-full-tier)
+      full_tier "$2" || usage "merge-on-ready-full-tier needs the owner's words to say \"full tier\", and '$2' does not"
+      mor="; merge on ready, full tier too";;
+    *) usage "the last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$1'";;
+  esac
+  [ -n "${2//[[:space:]]/}" ] || usage "merge on ready needs the owner's words, quoted; they are empty"
+}
+# spec_fp P: sets sfp, the first 12 hex digits of the sha256 of PR P's latest Spec comment as gh
+# prints it
+spec_fp() {
+  command -v shasum >/dev/null || { echo "gate: shasum is not installed" >&2; exit 2; }
+  latest "$1" "$is_spec" > "$tmpd/spec" || die "could not read PR $1's comments: $(why)"
+  [ -n "$(tr -d '[:space:]' < "$tmpd/spec")" ] || die "PR $1 has no Spec comment from the owner; post the spec first"
+  sfp=$(shasum -a 256 < "$tmpd/spec" | cut -c1-12)
+}
+# fingerprint N: sets fp, the first 12 hex digits of the sha256 of issue N's body as gh prints it,
+# hashed byte for byte (a body's own trailing newlines count)
+fingerprint() {
+  command -v shasum >/dev/null || { echo "gate: shasum is not installed" >&2; exit 2; }
+  bounded "$GH" issue view "$1" --json body -q .body > "$tmpd/body" || die "could not read issue $1's body: $(why)"
+  fp=$(shasum -a 256 < "$tmpd/body" | cut -c1-12)
+}
+# group <P>:<N> ...: which PRs landed (MERGED, merge commit an ancestor of origin/<default
+# branch>), printed in landing order with those that left; sets gp, gn, gc (PR, issue, merge
+# commit, in landing order), last, and grp (the group's text, empty for one)
+group() {
+  local pair p n s st c i seen= seen_n=
+  [ $# -ge 1 ] || usage "a group needs at least one <P>:<N>"
+  [ $# -le 3 ] || usage "a group is at most three PRs, not $#"
+  for pair in "$@"; do
+    [[ $pair =~ ^[0-9]+:[0-9]+$ ]] || usage "each PR in a group is <P>:<N>, the PR and its issue, not '$pair'"
+    [[ " $seen " == *" ${pair%%:*} "* ]] && usage "PR ${pair%%:*} is named twice in the group"
+    [[ " $seen_n " == *" ${pair#*:} "* ]] && usage "issue ${pair#*:} is named twice in the group"
+    seen+=" ${pair%%:*}" seen_n+=" ${pair#*:}"
+  done
+  default_branch
+  fetch
+  : > "$tmpd/landed"
+  for pair in "$@"; do
+    p=${pair%%:*} n=${pair#*:}
+    s=$(bounded "$GH" pr view "$p" --json state,mergeCommit -q '.state + " " + (.mergeCommit.oid // "")') ||
+      die "could not read PR $p: $(why)"
+    st=${s%% *} c=${s#* }
+    if [ "$st" = MERGED ] && [ -n "$c" ] && git merge-base --is-ancestor "$c" "origin/$db" 2>/dev/null; then
+      # landing order: a commit has more commits behind it than each of its ancestors
+      echo "$(git rev-list --count "$c") $p $n $c" >> "$tmpd/landed"
+    elif [ "$st" = MERGED ]; then echo "left the group: PR #$p (issue #$n): MERGED as ${c:-no merge commit}, not on origin/$db"
+    else echo "left the group: PR #$p (issue #$n): $st"; fi
+  done
+  [ -s "$tmpd/landed" ] || die "no PR in the group landed on origin/$db; nothing to record"
+  gp=() gn=() gc=() grp=
+  while read -r _ p n c; do gp+=("$p") gn+=("$n") gc+=("$c"); done < <(sort -n "$tmpd/landed")
+  last=${gc[${#gc[@]}-1]}
+  for i in "${!gc[@]}"; do
+    echo "landed: PR #${gp[i]} (issue #${gn[i]}) as ${gc[i]}"
+    grp+="${grp:+, }PR #${gp[i]} (issue #${gn[i]}) ${gc[i]}"
+  done
+  if [ ${#gc[@]} -gt 1 ]; then grp="group from ${gc[0]} through $last, in order: $grp"; echo "group: $grp"; else grp=; fi
+}
 
 cmd=${1:-}; shift 2>/dev/null
 case $cmd in
@@ -177,10 +340,161 @@ merge)
     [ "$s" = MERGED ] || die "no answer from GitHub on merging PR $P within ${LIMIT}s; it may still merge: check with gate.sh merged $P"
   elif [ "$rc" != 0 ]; then die "GitHub refused to merge PR $P at $H: $(why)"; fi
   confirm_merged "$P"
+  echo "$m"
   ;;
 merged)
-  [ $# -eq 1 ] || usage "merged needs a PR number"
+  [ $# -eq 1 ] || [ $# -eq 2 ] || usage "merged needs a PR number, and its issue to record the merge on"
   confirm_merged "$1"
+  [ $# -eq 2 ] && comment "$2" "build-issue: merged in PR #$1 as $m"
+  echo "$m"
+  ;;
+approve)
+  [ $# -eq 4 ] || [ $# -eq 5 ] || usage "approve needs N <label> <date> <owner's words> [merge-on-ready | merge-on-ready-full-tier]"
+  N=$1 L=$2 D=$3 W=$4 mor=
+  [ $# -eq 5 ] && merge_word "$5" "$W"
+  fingerprint "$N"
+  # making a label that exists fails, harmlessly; adding a missing one is what fails
+  bounded "$GH" label create "$L" >/dev/null && echo "created the label $L"
+  bounded "$GH" issue edit "$N" --add-label "$L" >/dev/null || die "could not add the label $L to issue $N: $(why)"
+  echo "added the label $L to issue $N"
+  comment "$N" "build-issue: approved by the owner on $D (\"$W\"); body $fp$mor"
+  ;;
+approval)
+  [ $# -eq 1 ] || usage "approval needs an issue number"
+  N=$1
+  a=$(latest "$N" 'startswith("build-issue: approved")') || die "could not read issue $N's comments: $(why)"
+  [ -n "$a" ] || die "issue $N has no approval comment; ask the owner to approve it as it reads now"
+  re='; body ([0-9a-f]{12})(; merge on ready(, full tier too)?)?[[:space:]]*$'
+  [[ $a =~ $re ]] || die "issue $N's latest approval comment names no body fingerprint; ask the owner to approve it as it reads now"
+  afp=${BASH_REMATCH[1]} mor=${BASH_REMATCH[2]}
+  fingerprint "$N"
+  [ "$afp" = "$fp" ] ||
+    die "issue $N's body changed since its approval (approved body $afp, now $fp), which voids it${mor:+ and its${mor#;}}; ask the owner to approve it as it reads now"
+  echo "approval holds: issue $N's body is as approved (body $fp)$mor"
+  ;;
+claim)
+  [ $# -eq 3 ] || usage "claim needs N <branch> <worktree>"
+  bounded "$GH" issue edit "$1" --add-assignee @me >/dev/null || die "could not assign issue $1: $(why)"
+  echo "assigned issue $1 to @me"
+  comment "$1" "build-issue: building on $2 in $3"
+  ;;
+started)
+  [ $# -eq 2 ] || [ $# -eq 3 ] || usage "started needs N <run> [<where>]"
+  N=$1 R=$2
+  [ $# -eq 3 ] || [[ $R =~ ^[A-Za-z0-9._-]+$ ]] ||
+    usage "a command run's name becomes its log file name: letters, digits, '.', '_' and '-' only, not '$R'"
+  sha=$(git rev-parse --verify -q HEAD 2>"$errf") || die "no HEAD here; run started from the build's git worktree: $(why)"
+  default_branch
+  [ "$(git rev-parse --abbrev-ref HEAD)" = "$db" ] && die "this worktree is on $db, the default branch; run started from the build's worktree"
+  if [ $# -eq 3 ]; then where=$3
+  else
+    gd=$(git rev-parse --absolute-git-dir) && mkdir -p "$gd/relay" 2>"$errf" || die "could not make the log directory: $(why)"
+    where="$gd/relay/$R-$(git rev-parse --short HEAD).log"
+  fi
+  post "$N" "build-issue: $R on $sha; output $where"
+  [ $# -eq 3 ] || echo "$where"
+  ;;
+decide)
+  case $# in
+    3|5) ;;
+    4) [ "$4" = no-merge-on-ready ] ||
+         usage "decide's fourth word is no-merge-on-ready, or give <owner's words> then a merge word, not '$4'";;
+    *) usage "decide needs P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier | no-merge-on-ready]";;
+  esac
+  P=$1 D=$2 A=$3 mor= line=
+  case $# in
+    5) W=$4; merge_word "$5" "$W"
+       spec_fp "$P"
+       line="build-issue: approved by the owner on $D (\"$W\"); spec $sfp$mor";;
+    4) line="build-issue: no merge on ready, by the owner on $D";;
+    3) [ -n "$A" ] || usage "decide has nothing to record: no answers and no merge on ready"
+       # an earlier merge on ready stands until the owner cancels it: its line is carried over as
+       # it is, so its words, tier and spec fingerprint are the ones the owner gave
+       d=$(latest "$P" "$is_decisions") || die "could not read PR $P's comments: $(why)"
+       line=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
+       if [ -n "$line" ]; then
+         # say so when the line no longer holds; decisions refuses it either way
+         old=$(sed -n 's/.*; spec \([0-9a-f]\{12\}\);.*/\1/p' <<<"$line") note=
+         if latest "$P" "$is_spec" > "$tmpd/spec" && [ -n "$(tr -d '[:space:]' < "$tmpd/spec")" ]; then
+           [ "$(shasum -a 256 < "$tmpd/spec" | cut -c1-12)" = "$old" ] || note=" (no longer holds: the Spec changed)"
+         else note=" (no longer holds: no Spec comment)"; fi
+         echo "carried over from the latest Decisions comment: $line$note"
+       fi;;
+  esac
+  body=Decisions
+  [ -n "$A" ] && body+=$'\n\n'"$A"
+  [ -n "$line" ] && body+=$'\n\n'"$line"
+  post "$P" "$body"
+  ;;
+decisions)
+  [ $# -eq 1 ] || usage "decisions needs a PR number"
+  P=$1
+  d=$(latest "$P" "$is_decisions") || die "could not read PR $P's comments: $(why)"
+  [ -n "$d" ] || die "PR $P has no Decisions comment from the owner; it waits for \"merge\""
+  m=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
+  re='\("(.*)"\); spec ([0-9a-f]{12}); merge on ready(, full tier too)?[[:space:]]*$'
+  [[ $m =~ $re ]] || die "PR $P's latest Decisions comment records no merge on ready; it waits for \"merge\""
+  W=${BASH_REMATCH[1]} dfp=${BASH_REMATCH[2]} ft=${BASH_REMATCH[3]}
+  [ -z "$ft" ] || full_tier "$W" ||
+    die "PR $P's Decisions comment records merge on ready, full tier too, but the owner's words ('$W') do not say \"full tier\"; it waits for \"merge\""
+  spec_fp "$P"
+  [ "$dfp" = "$sfp" ] ||
+    die "PR $P's Spec changed since its Decisions comment (decided spec $dfp, now $sfp), which cancels its merge on ready; ask the owner again"
+  echo "merge on ready holds: PR $P's Spec is as decided (spec $sfp); merge on ready$ft"
+  ;;
+landed)
+  group "$@"
+  echo "$last"
+  ;;
+record)
+  [ $# -ge 2 ] || usage "record needs <form> <last commit> [<form args>] <P>:<N> ..."
+  F=$1 L=$2; shift 2
+  case $F in
+    green) na=2 want="<record> <log>";;
+    already-checked) na=3 want="<record> <log> <checked head>";;
+    red) na=3 want="<what> <log> <first red, or ->";;
+    superseding) na=4 want="<green commit> <record> <log> <red commit>";;
+    not-run) na=1 want="<why>";;
+    docs-only) na=0 want=;;
+    *) usage "record's form is green, already-checked, red, superseding, not-run or docs-only, not '$F'";;
+  esac
+  full_sha "$L" "<last commit>"
+  [ $# -gt "$na" ] || usage "record $F needs <last commit>${want:+ $want}, then the group's <P>:<N> ..."
+  case $F in
+    green) res="main at $L checks ok (record $1, log $2)";;
+    already-checked)
+      full_sha "$3" "<checked head>"
+      res="main at $L checks ok (record $1, log $2), tree already checked"
+      [ "$3" = "$L" ] || res+=" (same tree as $3)";;
+    red)
+      if [ "$3" = - ]; then res="main at $L checks fails — $1 (log $2)"
+      else full_sha "$3" "<first red>"; res="main at $L checks fails at $3 — $1 (log $2)"; fi;;
+    superseding)
+      full_sha "$1" "<green commit>"; full_sha "$4" "<red commit>"
+      green=$1 red=$4
+      res="main at $1 checks ok (record $2, log $3), superseding the red at $4";;
+    not-run) res="main check at $L not run ($1); group unchecked";;
+    docs-only) res="docs-only group at $L, no main check";;
+  esac
+  shift "$na"
+  group "$@"
+  [ "$last" = "$L" ] || die "the group's last landed merge is $last, not $L; nothing recorded"
+  if [ "$F" = superseding ]; then
+    git merge-base --is-ancestor "$red" "$green" 2>/dev/null ||
+      die "the green commit $green does not contain the red $red; nothing recorded"
+  fi
+  posted=
+  for i in "${!gc[@]}"; do
+    c="build-issue: merged in PR #${gp[i]} as ${gc[i]}; $res"
+    [ -n "$grp" ] && c+="; $grp; ${gc[i]} is this issue's merge"
+    if recorded "${gn[i]}" "$c" "${posted:+; already recorded on $posted}"; then echo "already recorded on issue ${gn[i]}: $c"
+    else
+      bounded "$GH" issue comment "${gn[i]}" --body "$c" >/dev/null ||
+        die "commenting on issue ${gn[i]} failed: $(why)${posted:+; already recorded on $posted}"
+      echo "commented on issue ${gn[i]}: $c"
+    fi
+    posted+="${posted:+, }issue ${gn[i]}"
+  done
   ;;
 cleanup)
   [ $# -eq 2 ] || usage "cleanup needs <worktree> <branch>"

@@ -21,7 +21,8 @@ before you report. Other builds share this machine: never load it on purpose.
 
 ## Read first
 
-`gh issue view N --comments`, and in it any triage brief (a comment written for an agent to build
+`gh issue view N --comments` (for a PR with no issue, N is the PR: its `Spec` and `Decisions`
+comments), and in it any triage brief (a comment written for an agent to build
 from) and every decision recorded there; the `## Building issues` section of `CLAUDE.md` (or
 `AGENTS.md`), and the rest of that file; `GLOSSARY.md` where it exists, so names in code and tests
 match the project's terms; and the decision records (ADRs) that bear on the change.
@@ -41,11 +42,16 @@ Stop the same way when investigation shows the issue's plan will not work as wri
   where installed, is the reference for what a good test is, with one exception: where it says to
   confirm the seams under test with the user, choose them yourself as an engineering choice and list
   them in the PR. Nobody is there to answer. A seam that decides what a user sees is a fork: stop.
+- **Self-review:** before handing over, and after each fix round, read your own diff against the
+  **Look for** list in `review.md`, beside this brief, and fix what you find.
 - **Generated files** change only through the *generated files* setting's commands.
 - **Must change together:** every area the setting pairs with your change, changed in this PR.
 - **Mutation check** for every guard or rule you add, in a **scratch copy** of the tree (outside
   the worktree, deleted afterwards): undo the guard there, run the tests there, and record which
-  fail. The worktree's files stay exactly as committed. A run naming more than one test file goes
+  fail. The worktree's files stay exactly as committed. The first build checks every guard it adds.
+  A review fix round checks only the guards that round added or changed, within the *mutation time
+  limit* setting (default 20 minutes); the guards left when it runs out are listed in the report as
+  unchecked. A run naming more than one test file goes
   through the *heavy checks* setting where there is one, as building checks do.
 - **Private copies of outside services** that a test starts (a database, a local AI service, a
   daemon) run with their own home and data in a temporary directory and no outbound network, so a
@@ -73,10 +79,29 @@ Stop the same way when investigation shows the issue's plan will not work as wri
 ## The PR
 
 Push the branch and open a DRAFT PR, or push to the existing one when you are fixing review
-findings; a review fix is pushed once the *quick check* passes. Its body says what each decision
-built, lists your engineering choices, gives the mutation results and the checks you ran, and ends
-with `Closes #N` (or `Part of #N`) and the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
+findings or building a PR with no issue; a review fix is pushed once the *quick check* passes. Its
+body says what each decision built, lists your engineering choices, gives the mutation results and
+the checks you ran, and ends with `Closes #N` (or `Part of #N`; neither for a PR with no issue) and
+the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
 `@name` anywhere on GitHub.
+
+## Review fix rounds
+
+When you are sent a round's findings and told to start the next round, with its number and the
+re-review's inputs, that round is due. Once your fixes pass the *quick check* (the *check* where
+there is none) and are pushed, start it:
+1. From the worktree, record its start: `gate.sh started N review-round-<k> "the PR's findings
+   comment for that head (Reviewed at <pushed sha>)"`, `gate.sh` beside this brief.
+2. Start a reviewer: a new agent, not a fork of yourself, told to read `review.md`, beside this
+   brief, and given only the inputs you were sent (the last reviewed head, the PR, the issue or
+   spec, the worktree, the *review extras* setting), never your account of the fixes.
+3. End with its report, unchanged; the orchestrator posts it, decides each finding and counts the
+   rounds.
+
+Start only the round you were told to start: the cap on rounds is the orchestrator's, and a third
+round is the owner's word. Where you were not told to start one, cannot start agents, or cannot read
+`review.md` and `gate.sh` beside this brief, end instead with one line,
+`fixes pushed at <sha>; re-review due`, and the orchestrator starts it.
 
 ## Report back
 

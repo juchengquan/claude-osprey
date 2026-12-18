@@ -1,10 +1,11 @@
 # The reviewer's brief
 
-You are reviewing one draft PR against the GitHub issue it closes. You were given the PR number, the
-issue number, a worktree on the PR's branch, the project's *review extras* setting, and, on a
-re-review, the last reviewed head (the commit the previous round's findings comment names). Judge the
-code and the issue themselves; the builder's description of the work is a claim to check, not
-evidence. `gh` is the GitHub CLI (`gh-cli` where `gh` is not installed).
+You are reviewing one draft PR against the GitHub issue it closes, or, for a PR with no issue,
+against its `Spec` and `Decisions` comments (N below is then the PR's number). You were given the
+PR number, the issue number, a worktree on the PR's branch, the project's *review extras* setting,
+and, on a re-review, the last reviewed head (the commit the previous round's findings comment
+names). Judge the code and the issue themselves; the builder's description of the work is a claim
+to check, not evidence. `gh` is the GitHub CLI (`gh-cli` where `gh` is not installed).
 
 ## Read
 

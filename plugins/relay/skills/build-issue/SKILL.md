@@ -1,6 +1,6 @@
 ---
 name: build-issue
-description: "Build an approved GitHub issue into a merge-ready PR, and merge it on the owner's word, given then or with the approval — who builds it (this session or a background agent), its worktree, the builder's brief, review, the gate before ready, the merge, clean-up, deploy on request. Use when the owner tells you to build an issue or to act on a PR built this way: \"approved\" / \"go ahead with #N\", \"run #N\" / \"build #N\", \"build and merge #N\", \"run #A and #B in parallel\", \"merge #N\", \"#N merged\", \"rebase the stack\", \"deploy and check\", or asks where builds stand (\"where is #N?\", \"what's in flight?\"). Questions about an issue itself (triage, \"is it clear?\", \"look at #N\") are answered without it."
+description: "Build an approved GitHub issue into a merge-ready PR, and merge it on the owner's word, given then or with the approval — who builds it (this session or a background agent), its worktree, the builder's brief, review, the gate before ready, the merge, clean-up, deploy on request. Use when the owner tells you to build an issue or to act on a PR built this way: \"approved\" / \"go ahead with #N\", \"run #N\" / \"build #N\", \"build and merge #N\", \"run #A and #B in parallel\", \"merge #N\", \"#N merged\", \"rebase the stack\", \"deploy and check\", asks for a change as a PR with no issue, or asks where builds stand (\"where is #N?\", \"what's in flight?\"). Questions about an issue itself (triage, \"is it clear?\", \"look at #N\") are answered without it."
 ---
 
 # Build an issue
@@ -18,7 +18,8 @@ loaded from.
 | The owner says | Do |
 | :- | :- |
 | "approved", "go ahead with #N", "run #N", "build #N", "run #A and #B in parallel" | Sections 0–6 below |
-| "build and merge #N", "run #N and merge when ready" | Sections 0–6, approving the merge too (section 1); it merges at the gate's end only as [merge.md](merge.md) **Merge on ready** allows |
+| "build and merge #N", "run #N and merge when ready", "build and merge #N, full tier too" | Sections 0–6, approving the merge too (section 1); it merges at the gate's end only as [merge.md](merge.md) **Merge on ready** allows |
+| A change asked for as a PR, with no issue ("open a PR that …", "do this as a PR") | Section 0, then [spec.md](spec.md) |
 | "merge #N", "merge it" | Section 0, then [merge.md](merge.md) |
 | "#N merged" (the owner merged it), "rebase the stack", "check the merge conflicts" | Section 0, then [after-merge.md](after-merge.md) |
 | "deploy and check" | Section 0, then [deploy.md](deploy.md) |
@@ -45,19 +46,14 @@ The issue is the record of the build; no other state is kept. Before any work, r
 `gh issue view N --comments`.
 
 **Approval.** The owner's word to build it, in this conversation, approves the issue as it reads
-now. Record it, unless the `file-issue` skill just did:
-
-```sh
-fp=$(gh issue view N --json body -q .body | shasum -a 256 | cut -c1-12)
-gh label create <approval label> 2>/dev/null     # adding a missing label fails; this one fails harmlessly when it exists
-gh issue edit N --add-label <approval label>     # the *approval label* setting, default ready-for-agent
-gh issue comment N --body "build-issue: approved by the owner on <date> (\"<their words>\"); body $fp"
-```
-
-When the owner's word approves the merge too ("build and merge #N"), the comment ends
-`; merge on ready`: the owner's "merge" given in advance, for this body only; it never covers a
-deploy. After approval the body is never edited: decisions taken later go on the issue as comments,
-and an edited body needs approving again.
+now. Record it, unless the `file-issue` skill just did, with
+`<skill dir>/gate.sh approve N <approval label> <date> "<their words>"` (the *approval label*
+setting, default ready-for-agent): it labels the issue and comments the approval, quoting the owner,
+with the body's fingerprint. When the owner's word approves the merge too ("build and merge #N"),
+add `merge-on-ready`: the owner's "merge" given in advance, for this body only; it never covers a
+deploy. It covers a build that ends the gate full only when the owner's words say so ("build and
+merge #N, full tier too"): add `merge-on-ready-full-tier` instead. After approval the body is never
+edited: decisions taken later go on the issue as comments, and an edited body needs approving again.
 
 A build that starts without the owner's word in this conversation (taking over a build, or "build
 the approved ones") reads [resume.md](resume.md) **Approval** first.
@@ -69,19 +65,18 @@ says it stopped, was readied or merged.
   what the comment says and stop; when the owner has said to take it over, follow
   [resume.md](resume.md) **Taking over**.
 
-Otherwise claim it: `gh issue edit N --add-assignee @me`, and a comment
-`build-issue: building on <branch> in <worktree>`. Comment again, one line beginning `build-issue:`,
-at each change of stage: stopped (and what it needs), ready (with the PR and its head commit),
-failed, merged.
+Otherwise claim it: `<skill dir>/gate.sh claim N <branch> <worktree>` assigns it to you and comments
+that it is building there. Comment again, one line beginning `build-issue:`, at each change of
+stage: stopped (and what it needs), ready (with the PR and its head commit), failed, merged.
 
-**Long runs.** Before each long run starts (a *check* run, a review round), comment
-`build-issue: <run> on <head sha>; output <where>`. For a command, `<where>` is a log under the
-worktree's git directory, which outlives the session and is never committed:
-`$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, its directory made first
-(`mkdir -p`), written as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last
-`exit` line is unfinished. A builder resumed for the final check is told that path. For a review
-round, `<where>` is the PR's findings comment for that head (`Reviewed at <sha>`, section 5); none
-yet means unfinished.
+**Long runs.** Before each long run starts (a *check* run, a review round), run
+`<skill dir>/gate.sh started N <run> [<where>]` from the worktree: it comments the run, the head and
+where its output goes. For a command, leave out `<where>`: `<run>` is one word (`check`), and it
+prints the log to write, under the worktree's git directory, which outlives the session and is never
+committed. Write it as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last `exit`
+line is unfinished. A builder resumed for the final check is told that path. For a review round,
+`<where>` is the PR's findings comment for that head (`Reviewed at <sha>`, section 5); none yet
+means unfinished.
 
 ## 2. Who builds it
 
@@ -140,8 +135,12 @@ then run the *worktree setup* setting there. `<type>` comes from the *branch pre
 - the *hard rules* setting, verbatim, and the *guarded files* setting;
 - what a parallel builder is touching, so it keeps clear.
 
-Where the builder cannot read files outside its worktree, paste brief.md's text in place of the path.
-When this session builds, it follows brief.md itself.
+Where the builder cannot read files outside its worktree, paste brief.md's text in place of the path,
+with review.md's **Look for** list. When this session builds, it follows brief.md itself.
+
+**When a builder or reviewer reports**, match its report against every request sent to it since it
+started, the brief and each later message: resend at once each one it does not handle. A message
+counts as delivered only once a report handles it.
 
 ## 5. The gate, before "ready"
 
@@ -172,7 +171,13 @@ When this session builds, it follows brief.md itself.
    - Nits and *small* must-fix findings (a few lines in one place, no new test) this session fixes
      itself, in either tier; nits never start another round.
    - The rest go to whoever built it; this session commits its own fixes first, never while the
-     builder is working on the branch.
+     builder is working on the branch. When the next round is already due (a full build's first
+     round found a must-fix finding, or the owner said a further round goes on) and runs with one
+     reviewer, the builder agent may start it: send it the findings, the round's number and the
+     re-review's inputs, and tell it to start that round ([brief.md](brief.md) **Review fix
+     rounds**). Its reviewer's report comes back here unchanged; a builder that ends
+     `re-review due` instead has this session start the round at once. A round with two reviewers
+     ([second-reviewer.md](second-reviewer.md)) always starts here.
 
    Once the round's fixes pass the *quick check* setting (the *check* where there is none) and are
    pushed:
@@ -234,8 +239,8 @@ When this session builds, it follows brief.md itself.
      (`git merge-tree --write-tree --name-only origin/<a> origin/<b>`)
 
    End by saying the PR merges when the owner says "merge". When the issue's latest approval
-   comment ends `merge on ready`, read [merge.md](merge.md) **Merge on ready** before sending the
-   report: the PR may merge now.
+   comment (for a PR with no issue, its `Decisions` comment) says `merge on ready`, read
+   [merge.md](merge.md) **Merge on ready** before sending the report: the PR may merge now.
 
 The gate is done when every item above has its evidence, on the head commit that will merge.
 

@@ -70,9 +70,12 @@ reads the report       ◄──  what it does, what was checked, decisions to c
   where the project records one), waits on CI, and reports the PR ready: merge-ready as it stands.
   On **"merge"** it merges exactly that commit (GitHub refuses if
   the branch moved), cleans up, and rebases PRs stacked on it. Say **"build and merge #N"** to give
-  that word with the approval: a light PR with nothing for you to confirm then merges at ready, and
-  anything else waits for "merge" as usual. **"What's in flight?"** lists each
-  build; **"deploy and check"** deploys and shows the checks.
+  that word with the approval: a light PR with nothing for you to confirm then merges at ready (a
+  full one too, when you add "full tier too"), and anything else waits for "merge" as usual. Ask
+  for a change as a PR with no issue and the agent first posts a short spec on a draft PR, with its
+  open questions and a recommendation for each, and builds once you answer (at once when there are
+  none). **"What's in
+  flight?"** lists each build; **"deploy and check"** deploys and shows the checks.
 
 The issue's `build-issue:` comments are the record of each build, so a fresh session can pick up
 where another stopped. Builders and reviewers never merge or deploy.
