@@ -198,9 +198,10 @@ latest() {
     | select(.authorAssociation == \"OWNER\" or .authorAssociation == \"MEMBER\" or .authorAssociation == \"COLLABORATOR\")
     | .body | select($2)] | last // \"\""
 }
-# the tests that pick a Spec comment (its first word is Spec) and a Decisions comment (its first
-# line is Decisions, as decide writes it): "Specifically" and "Decisions look fine" are neither
-is_spec='test("^Spec([[:space:]:]|$)")'
+# the tests that pick a Spec comment (it starts `Spec:`, or its first line is Spec) and a Decisions
+# comment (its first line is Decisions, as decide writes it): "Specifically", "Spec looks fine"
+# and "Decisions look fine" are none of them
+is_spec='(split("\n")[0] | test("^Spec(:|[[:space:]]*$)"))'
 is_decisions='(split("\n")[0] | test("^Decisions[[:space:]]*$"))'
 
 # recorded N <body> [<more>]: is <body> already issue N's latest build-issue: comment, word for
@@ -411,7 +412,14 @@ decide)
        # it is, so its words, tier and spec fingerprint are the ones the owner gave
        d=$(latest "$P" "$is_decisions") || die "could not read PR $P's comments: $(why)"
        line=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
-       [ -n "$line" ] && echo "carried over from the latest Decisions comment: $line";;
+       if [ -n "$line" ]; then
+         # say so when the line no longer holds; decisions refuses it either way
+         old=$(sed -n 's/.*; spec \([0-9a-f]\{12\}\);.*/\1/p' <<<"$line") note=
+         if latest "$P" "$is_spec" > "$tmpd/spec" && [ -n "$(tr -d '[:space:]' < "$tmpd/spec")" ]; then
+           [ "$(shasum -a 256 < "$tmpd/spec" | cut -c1-12)" = "$old" ] || note=" (no longer holds: the Spec changed)"
+         else note=" (no longer holds: no Spec comment)"; fi
+         echo "carried over from the latest Decisions comment: $line$note"
+       fi;;
   esac
   body=Decisions
   [ -n "$A" ] && body+=$'\n\n'"$A"

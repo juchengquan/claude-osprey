@@ -313,6 +313,9 @@ spec 70; run "$T/wt" decide 70 2026-12-18 "" "build and merge" merge-on-ready
 printf '%s\n' 'Specifically, keep the rounding' >> "$STUB/comments/70"
 run "$T/wt" decisions 70
 expect "decisions: a later comment starting 'Specifically' is no Spec: merge on ready holds" 0 "^merge on ready holds: PR 70's .*\(spec 70e02a820485\); merge on ready$"
+printf '%s\n' 'Spec looks fine to me' >> "$STUB/comments/70"
+run "$T/wt" decisions 70
+expect "decisions: a later comment 'Spec looks fine to me' is no Spec: merge on ready holds" 0 "^merge on ready holds: PR 70's .*\(spec 70e02a820485\); merge on ready$"
 printf '%s\n' 'Decisions look fine' >> "$STUB/comments/70"
 run "$T/wt" decisions 70
 expect "decisions: a later comment 'Decisions look fine' is no Decisions comment: merge on ready holds" 0 "^merge on ready holds: PR 70's"
@@ -325,7 +328,7 @@ expect "decide, a fourth word other than no-merge-on-ready: usage" 2 "^gate: .*n
 L71='build-issue: approved by the owner on 2026-12-18 ("build and merge, full tier too"); spec 70e02a820485; merge on ready, full tier too'
 spec 71; run "$T/wt" decide 71 2026-12-18 "" "build and merge, full tier too" merge-on-ready-full-tier
 run "$T/wt" decide 71 2026-12-19 "Q2: two decimals"
-expect "decide, answers only after merge on ready: carried over, same words and tier" 0 "carried over" \
+expect "decide, answers only after merge on ready: carried over, same words and tier" 0 "carried over" '! grep -q "no longer holds" <<<"$out"' \
   '[ "$(comments 71 | tail -1)" = "Decisions⏎⏎Q2: two decimals⏎⏎$L71" ]'
 run "$T/wt" decisions 71
 expect "decisions: a carried-over full tier holds" 0 "^merge on ready holds: PR 71's .*; merge on ready, full tier too$"
@@ -339,7 +342,7 @@ expect "decide after the cancel: nothing to carry over" 0 "commented on issue 71
 spec 72; run "$T/wt" decide 72 2026-12-18 "" "build and merge" merge-on-ready
 sed -i.bak '1s/.*/Spec: format the cart total, in euros/' "$STUB/comments/72" && rm "$STUB/comments/72.bak"
 run "$T/wt" decide 72 2026-12-19 "Q2: two decimals"
-expect "decide after the Spec was edited: the line is carried over as it was" 0 "carried over" \
+expect "decide after the Spec was edited: carried over as it was, saying it no longer holds" 0 "carried over .*\(no longer holds: the Spec changed\)$" \
   '[ "$(comments 72 | tail -1)" = "Decisions⏎⏎Q2: two decimals⏎⏎$L70" ]'
 run "$T/wt" decisions 72
 expect "decisions: the Spec edit still cancels a carried-over merge on ready" 1 "^gate: PR 72's Spec changed since its Decisions comment \(decided spec 70e02a820485, now abf2bfad1894\)" one_line

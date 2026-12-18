@@ -7,7 +7,7 @@ the recorded decisions. Wherever the rest of the skill names issue N, use the PR
 1. **Open the draft PR** before anything is built: make the build's worktree (section 3), commit
    nothing but an empty commit (`git commit --allow-empty -m "<title>"`), push it, and
    `gh pr create --draft`.
-2. **Post the spec** on the PR, as a comment whose first word is `Spec` (`Spec:`): what will
+2. **Post the spec** on the PR, as a comment that starts `Spec:`: what will
    change, in plain words for the owner; acceptance items, each naming the test or command that
    checks it, as `file-issue`'s section 2 says; and the open questions, found and put as its
    section 1 says (`<skill dir>/../file-issue/SKILL.md`), each with your recommendation.
