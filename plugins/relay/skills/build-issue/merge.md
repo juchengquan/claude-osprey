@@ -2,15 +2,18 @@
 
 The owner's "merge" covers the PR as it was reported ready: the commit in the latest
 `build-issue: ready in <PR> at <commit>` comment on its issue (which also names the check's
-evidence). Nothing else is merged on it.
+evidence). Nothing else is merged on it. A `merge on ready` in the issue's approval is that word
+given in advance, under SKILL.md section 5, item 6.
 
 ## 1. Before merging
 
 All of these hold, or nothing is merged and the owner hears which one failed:
-- the owner said "merge" for this PR in this conversation;
+- the owner said "merge" for this PR in this conversation, or its issue's approval says
+  `merge on ready` and the PR meets every condition of SKILL.md section 5, item 6 (a trivial PR
+  that skipped review never does);
 - the report's **Decisions to confirm** are answered, or it had none;
-- `gh pr view P --json headRefOid,isDraft,mergeable,mergeStateStatus` shows the head is the ready
-  commit, not a draft, `MERGEABLE` and `CLEAN`;
+- the PR's head is the ready commit, it is not a draft, and it reads `MERGEABLE` and `CLEAN`
+  (`gate.sh merge`, below, checks these before merging);
 - where the PR has CI, `gh pr checks P` passes.
 
 A head that moved since the ready report means the PR changed after it was checked: it goes back
@@ -32,16 +35,17 @@ section 2). A later group may merge while an earlier group's check waits.
 ## 2. Merge
 
 ```sh
-gh pr merge P --squash --match-head-commit <ready commit>
+<skill dir>/gate.sh merge P <ready commit>
 ```
 
-`--match-head-commit` makes GitHub refuse the merge if the branch moved in the meantime. Branches
-are deleted by the clean-up, not here: the worktree still has the branch checked out.
+It squash-merges pinned with `--match-head-commit`, so GitHub refuses the merge if the branch moved
+in the meantime, then confirms the merge commit is on the default branch and prints it last.
+Branches are deleted by the clean-up, not here: the worktree still has the branch checked out.
 
 ## 3. After
 
-Follow [after-merge.md](after-merge.md): confirm the merge commit is on the default branch, record
-the merge on the issue, clean up, and rebase the PRs stacked on it.
+Follow [after-merge.md](after-merge.md): record the merge on the issue (`gate.sh merge` has
+confirmed it), clean up, and rebase the PRs stacked on it.
 
 A stacked PR merges on the same word only when the owner said so for it too ("merge the stack"),
 and only when its rebase had no conflicts and its gate passed again with nothing found, nits included; its new head

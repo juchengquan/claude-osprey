@@ -69,7 +69,9 @@ reads the report       ◄──  what it does, what was checked, decisions to c
   it asks you; large full builds get two reviewers in parallel. The agent confirms the checks on the pushed commit (reading the builder's green run
   where the project records one), waits on CI, and reports the PR ready: merge-ready as it stands.
   On **"merge"** it merges exactly that commit (GitHub refuses if
-  the branch moved), cleans up, and rebases PRs stacked on it. **"What's in flight?"** lists each
+  the branch moved), cleans up, and rebases PRs stacked on it. Say **"build and merge #N"** to give
+  that word with the approval: a light PR with nothing for you to confirm then merges at ready, and
+  anything else waits for "merge" as usual. **"What's in flight?"** lists each
   build; **"deploy and check"** deploys and shows the checks.
 
 The issue's `build-issue:` comments are the record of each build, so a fresh session can pick up
@@ -133,4 +135,5 @@ Install them one way per agent: in Claude Code, the plugin alone, or each skill 
 An installed plugin stays on its `version` until that changes, so every change to a plugin bumps
 the `version` in its `.claude-plugin/plugin.json`. Before pushing, run `tools/validate.sh`: it checks
 that Claude Code accepts the marketplace and every plugin, that the `skills` CLI finds every skill,
-and that every plugin the branch changes has a new version.
+that every plugin the branch changes has a new version, and that each plugin's own tests
+(`plugins/*/tests/*.test.sh`) pass.

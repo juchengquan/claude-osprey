@@ -4,7 +4,8 @@
 #   2. the skills CLI (the install path for OpenCode and other agents) finds
 #      every skill under plugins/*/skills/;
 #   3. every plugin this branch changes has a new version, since an
-#      installed plugin stays on its version until that changes.
+#      installed plugin stays on its version until that changes;
+#   4. every plugin's own tests (plugins/*/tests/*.test.sh) pass.
 # usage: tools/validate.sh [base branch, default origin/main]
 set -u
 cd "$(dirname "$0")/.."
@@ -36,6 +37,15 @@ for p in plugins/*/; do
   new=$(jq -r .version "$p/.claude-plugin/plugin.json")
   if [ -n "$old" ] && [ "$old" = "$new" ]; then fail "$p changed but its version is still $new"
   else echo "  ✓ $p (${old:-new} → $new)"; fi
+done
+
+echo "4. every plugin's tests pass"
+for t in plugins/*/tests/*.test.sh; do
+  [ -e "$t" ] || continue
+  log=$(bash "$t" 2>&1) && echo "  ✓ $t" || {
+    fail "$t:"
+    { grep '✗' <<<"$log" || tail -5 <<<"$log"; } | sed 's/^/    /'   # a test that stopped early has no ✗ line
+  }
 done
 
 exit $status

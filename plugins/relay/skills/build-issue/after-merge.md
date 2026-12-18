@@ -18,22 +18,18 @@ If the owner gave an issue number instead, find its PR with
 
 ## 2. Confirm it, then clean up
 
-Confirm it, chained, before deleting anything; after a squash merge the branch tip is no evidence:
+Confirm it before deleting anything; after a squash merge the branch tip is no evidence.
+`<skill dir>/gate.sh merged N` confirms the PR is merged and its merge commit is on the default
+branch, and prints that commit last; `gate.sh merge` has already done so for a merge it made.
 
-```sh
-m=$(gh pr view N --json state,mergeCommit -q '.state+" "+.mergeCommit.oid') && echo $m &&
-[ "${m%% *}" = MERGED ] && git fetch -q origin &&
-git merge-base --is-ancestor ${m#* } origin/<default branch>
-```
-
-Then comment `build-issue: merged in <PR> as <merge commit>` on the issue, and remove what still
-exists: the worktree (`git worktree remove <path>`), the local branch (`git branch -D <branch>`), and
-the remote branch (`git push -q origin --delete <branch>`). Say which of them were already gone.
+Then comment `build-issue: merged in <PR> as <merge commit>` on the issue, and from the main
+repository run `<skill dir>/gate.sh cleanup <worktree> <branch>`: it removes the worktree, the local
+branch and the remote branch, prints the local branch's old tip, and says which were already gone.
 
 **Then check the default branch, once per group of merges.** A *group* is at most three of the PRs
 one instruction from the owner names ("merge #A and #B", "merge all"), or the PRs one "merged"
 message reports, taken in the order given and split into consecutive threes by the order they land;
-PRs from separate instructions start separate groups. Land a group's merges in order, and let an
+PRs from separate instructions start separate groups, and a PR merged on ready (SKILL.md section 5) is a group of its own. Land a group's merges in order, and let an
 early merge only confirm, record its own merge and clean up: the group's check and its result
 record happen once, after the group's last landed merge. A later group may merge while an earlier group's check waits
 or runs. Before recording anything, read `gh pr view <pr> --json state,mergeCommit` for every PR in
@@ -104,12 +100,12 @@ landed merge commit.
 
 Then remove the scratch worktree, when one was created (`git worktree remove --force <path>`).
 
-If `state` is `OPEN`, it did not merge. Say so, delete nothing, and look for why: a conflict
+If `gate.sh merged` says it is `OPEN`, it did not merge. Say so, delete nothing, and look for why: a conflict
 (`gh pr view N --json mergeable,mergeStateStatus`), a failing check, or a merge never completed.
 Rebase it if a conflict is the cause.
 
 Before deleting a merged branch that other open PRs are stacked on, note its old tip
-(`git rev-parse <branch>`): their rebase needs it.
+(`git rev-parse <branch>`, or the tip `gate.sh cleanup` prints): their rebase needs it.
 
 ## 3. Stacked or conflicting PRs
 
