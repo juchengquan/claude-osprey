@@ -243,8 +243,8 @@ counts as delivered only once a report handles it.
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
      when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
      the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
-   - **Decisions to confirm**: what the builder chose that the issue did not say, and anything a
-     reviewer reported it left unchecked. The owner answers these before "merge"; an answer that
+   - **Decisions to confirm**: what the builder chose that the issue did not say, anything a
+     reviewer reported it left unchecked, and each fails-safe fix item 1 lists there. The owner answers these before "merge"; an answer that
      changes one sends the PR back to be rebuilt and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a
      *must change together* area: the one thing worth the owner's own eyes, and where it is
