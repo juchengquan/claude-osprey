@@ -85,7 +85,7 @@ main_commit shared/helper.sh x
 run "$T/wt" uptodate 7;               expect "main moved elsewhere: no rebase" 0 "no rebase"
 run "$T/wt" uptodate 7 shared;        expect "main touched a named seam: rebase" 1 "^gate: rebase: .*shared/helper.sh"
 status BLOCKED
-run "$T/wt" uptodate 7;               expect "a draft's BLOCKED is no conflict" 0 "no rebase"
+run "$T/wt" uptodate 7;               expect "BLOCKED (required reviews or checks) is no conflict" 0 "no rebase"
 status DIRTY
 run "$T/wt" uptodate 7;               expect "GitHub reports a conflict: rebase" 1 "^gate: rebase: GitHub reports a conflict"
 status UNKNOWN

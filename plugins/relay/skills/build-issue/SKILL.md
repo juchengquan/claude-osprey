@@ -216,7 +216,8 @@ When this session builds, it follows brief.md itself.
    ([after-merge.md](after-merge.md) section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
    push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` reads
    `CONFLICTING`, or `mergeStateStatus` reads `DIRTY`, or `BEHIND` where the base must be up to date;
-   a draft's `BLOCKED` is no conflict), or when its new commits touch a file the PR touches or a
+   `BLOCKED` or `UNSTABLE`, from required reviews or checks, is no conflict and a rebase does not
+   clear it), or when its new commits touch a file the PR touches or a
    shared test seam (the project's *check* runner, its heavy-run queue, shared fixtures, test
    helpers, config). From the worktree, `<skill dir>/gate.sh uptodate P [seam ...]`, naming the
    seams, answers it: exit 0 is no rebase; exit 1 prints why to rebase.
