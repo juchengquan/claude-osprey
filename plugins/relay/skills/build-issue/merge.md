@@ -9,7 +9,8 @@ given in advance, under SKILL.md section 5, item 6.
 
 All of these hold, or nothing is merged and the owner hears which one failed:
 - the owner said "merge" for this PR in this conversation, or its issue's approval says
-  `merge on ready` and the PR meets every condition of SKILL.md section 5, item 6;
+  `merge on ready` and the PR meets every condition of SKILL.md section 5, item 6 (a trivial PR
+  that skipped review never does);
 - the report's **Decisions to confirm** are answered, or it had none;
 - the PR's head is the ready commit, it is not a draft, and it reads `MERGEABLE` and `CLEAN`
   (`gate.sh merge`, below, checks these before merging);

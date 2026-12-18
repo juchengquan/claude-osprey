@@ -84,8 +84,9 @@ owner makes on open forks goes on the issue too.
 
 **Long runs.** Before each long run starts (a *check* run, a review round), comment where its
 output will be: `build-issue: <run> on <head sha>; output <where>`. For a command, `<where>` is a log under the worktree's git directory, which outlives the session and
-is never committed: `$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, written as
-`{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last `exit` line is unfinished.
+is never committed: `$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, its
+directory made first (`mkdir -p`), and written as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so
+a log without a last `exit` line is unfinished.
 A builder resumed for the final check is told that path. For a review round, `<where>` is the PR's
 findings comment for that head (`Reviewed at <sha>`, section 5); none yet means unfinished.
 
@@ -216,11 +217,12 @@ When this session builds, it follows brief.md itself.
    ([after-merge.md](after-merge.md) section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
    push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` reads
    `CONFLICTING`, or `mergeStateStatus` reads `DIRTY`, or `BEHIND` where the base must be up to date;
-   `BLOCKED` or `UNSTABLE`, from required reviews or checks, is no conflict and a rebase does not
-   clear it), or when its new commits touch a file the PR touches or a
-   shared test seam (the project's *check* runner, its heavy-run queue, shared fixtures, test
-   helpers, config). From the worktree, `<skill dir>/gate.sh uptodate P [seam ...]`, naming the
-   seams, answers it: exit 0 is no rebase; exit 1 prints why to rebase.
+   `BLOCKED`, `UNSTABLE` or `DRAFT` is no conflict, and a rebase does not clear it), or when its new
+   commits touch a file the PR touches or a shared test seam (the project's *check* runner, its
+   heavy-run queue, shared fixtures, test helpers, config). From the worktree, `<skill dir>/gate.sh uptodate P [seam ...]`, naming the
+   seams, answers it: exit 3 prints why to rebase; exit 0 is no rebase; exit 1 is a failure to
+   find out (GitHub or git did not answer, or the worktree is not the PR's head), never a reason to
+   rebase: fix what it names and ask again.
 
    After either rebase, item 3 confirms the check on the new head again.
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
@@ -248,7 +250,7 @@ When this session builds, it follows brief.md itself.
 4. **CI.** When `gh pr checks N` lists checks, wait on `gh pr checks N --watch` for at most the
    *CI wait* setting (default 30 minutes). A failing check is a failed check (section 6); "no checks
    reported" means there is no CI to wait for.
-5. `<skill dir>/gate.sh ready P N <head commit> <where>` confirms the PR's head is the commit
+5. `<skill dir>/gate.sh ready P N <head commit> "<where>"` confirms the PR's head is the commit
    checked, marks it ready, waits until it reads `MERGEABLE` and `CLEAN` (putting it back to draft
    when it does not), and comments `build-issue: ready in PR #P at <head commit>; check green <where>`
    on the issue: the merge is pinned to that commit, and `<where>` names the evidence from item 3
@@ -272,7 +274,8 @@ When this session builds, it follows brief.md itself.
 
    **Merge on ready.** When the issue's latest approval comment ends `merge on ready` and its
    fingerprint matches the body now, the PR merges without waiting if all of these hold: it ended
-   the gate light; every item above has its evidence; it has nothing under **Decisions to confirm**
+   the gate light, and was reviewed (a trivial PR that skipped review waits for "merge"); every item
+   above has its evidence; it has nothing under **Decisions to confirm**
    and no **Look at yourself**; and its head is still the ready comment's commit. Merge it as
    [merge.md](merge.md) section 2 does, follow [after-merge.md](after-merge.md), then send the
    report with the line `Merged on your word with the approval ("<their words>") as <merge commit>`.

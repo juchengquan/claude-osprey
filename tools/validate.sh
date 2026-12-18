@@ -42,7 +42,10 @@ done
 echo "4. every plugin's tests pass"
 for t in plugins/*/tests/*.test.sh; do
   [ -e "$t" ] || continue
-  log=$(bash "$t" 2>&1) && echo "  ✓ $t" || { fail "$t:"; grep '✗' <<<"$log" | sed 's/^/    /'; }
+  log=$(bash "$t" 2>&1) && echo "  ✓ $t" || {
+    fail "$t:"
+    { grep '✗' <<<"$log" || tail -5 <<<"$log"; } | sed 's/^/    /'   # a test that stopped early has no ✗ line
+  }
 done
 
 exit $status
