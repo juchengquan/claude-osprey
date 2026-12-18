@@ -34,10 +34,11 @@ section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding st
   data, and report what it showed.
 
 Walk only the scenarios the diff reaches (on a re-review, what changed since the last reviewed head,
-as **Report** says). Take the mutation results in the PR body as given: spot-check two or three of
-its guards (every one, where it has fewer) by undoing the guard and running its tests, and report as
-a finding any your run contradicts. Work to a target of about 5 minutes per round. It is a target,
-not a cutoff: past it, finish what you are on, then report.
+as **Report** says); every requirement and acceptance item above is still checked. Take the mutation
+results in the PR body as given: spot-check two or three of the guards the diff adds or changes (on
+a re-review, those the delta adds or changes; every one, where there are fewer) by undoing the guard
+and running its tests, and report as a finding any your run contradicts. Work to a target of about
+5 minutes per round. It is a target, not a cutoff: past it, finish what you are on, then report.
 
 Confirm each finding before reporting it: run it, test it, or quote the line that shows it. Change
 nothing in the worktree; scratch work, mutation checks included, goes in a scratch copy in your
@@ -61,8 +62,9 @@ Findings ranked by severity, each with its evidence and the change that would fi
 marked **must fix** (wrong behaviour, a broken rule, a missing or wrong test, an unmet acceptance
 item, behaviour the issue does not define), **nit (fails safe)** in place of must fix when the
 finding's worst outcome is that the build stops, a step refuses, or a PR waits for the owner's
-"merge" (nothing wrong is merged, posted, deleted or reported as done), or **nit** (wording, naming,
-style or a comment that changes no behaviour). When unsure, mark it must fix. Only a must-fix finding
-keeps the PR from being clean. Then the decisions the PR makes that the issue did not, what each
-review extra showed, and what you left unchecked. Mark any finding that is really a decision the
-issue does not make. If you found nothing, say what you checked; the PR is then clean.
+"merge" (nothing wrong is merged, pushed, posted, deployed, run, changed or deleted, no hard rule is
+broken, and nothing is reported as done), or **nit** (wording, naming, style or a comment that
+changes no behaviour). When unsure, mark it must fix. Only a must-fix finding keeps the PR from
+being clean. Then the decisions the PR makes that the issue did not, what each review extra showed,
+and what you left unchecked. Mark any finding that is really a decision the issue does not make. If
+you found nothing, say what you checked; the PR is then clean.

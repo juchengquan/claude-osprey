@@ -87,8 +87,9 @@ the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
 
 ## Review fix rounds
 
-A round with two reviewers sends its findings in two parts, the first saying a second follows: start
-on the first at once, add the second when it comes, and push once, after both.
+A round with two reviewers may send its findings in two parts, the first saying a second follows
+(which may be "none"): start on the first at once, add the second when it comes, and push once,
+after both.
 
 When you are sent a round's findings and told to start the next round, with its number and the
 re-review's inputs, that round is due. Once your fixes pass the *quick check* (the *check* where

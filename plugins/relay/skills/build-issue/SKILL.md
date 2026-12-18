@@ -171,7 +171,7 @@ counts as delivered only once a report handles it.
 
    Each round: post the findings on the PR (`gh pr comment P --body-file -`), the comment starting
    `Reviewed at <full sha>`: that commit is the round's reviewed head, and the next round is given
-   it. The reviewer marks each finding **must fix** or **nit**.
+   it. The reviewer marks each finding **must fix**, **nit (fails safe)** or **nit**.
    - A finding that is a decision (behaviour the issue does not define) goes to the owner at once;
      neither this session nor the builder settles it.
    - Nits and *small* must-fix findings (a few lines in one place, no new test) this session fixes
@@ -179,10 +179,12 @@ counts as delivered only once a report handles it.
    - A **nit (fails safe)** ([review.md](review.md) **Report**) this session fixes itself too,
      whatever its size. A fix in code gets a test seen failing without it, and the *check* on the
      clean head covers both (item 3); the ready report lists each such fix and its test under
-     **Checked**. Like every nit, it never starts a round, and it never counts toward the two-round
-     cap.
-   - The rest go to whoever built it; this session commits its own fixes first, never while the
-     builder is working on the branch. When the next round is already due (a full build's first
+     **Checked**, and also under **Decisions to confirm** when it is more than *small* or loosens a
+     guard or refusal. Like every nit, it never starts a round, and it never counts toward the
+     two-round cap.
+   - The rest go to whoever built it; this session commits its own fixes first (in a round with two
+     reviewers, on top of the builder's push: [second-reviewer.md](second-reviewer.md)), never while
+     the builder is working on the branch. When the next round is already due (a full build's first
      round found a must-fix finding, or the owner said a further round goes on) and runs with one
      reviewer, the builder agent may start it: send it the findings, the round's number and the
      re-review's inputs, and tell it to start that round ([brief.md](brief.md) **Review fix
@@ -237,13 +239,13 @@ counts as delivered only once a report handles it.
    [docs-only.md](docs-only.md) exempts.
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
-   - **Checked**: each check, who ran it, and its evidence; the review rounds, what each found, and
-     what each reviewer reported it left unchecked
+   - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
      when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
      the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
-   - **Decisions to confirm**: what the builder chose that the issue did not say. The owner answers
-     these before "merge"; an answer that changes one sends the PR back to be rebuilt and gated.
+   - **Decisions to confirm**: what the builder chose that the issue did not say, and anything a
+     reviewer reported it left unchecked. The owner answers these before "merge"; an answer that
+     changes one sends the PR back to be rebuilt and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a
      *must change together* area: the one thing worth the owner's own eyes, and where it is
    - **You'll notice live**
