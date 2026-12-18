@@ -45,17 +45,24 @@
 #                                   <git dir>/relay/<run>-<short sha>.log: its directory is made,
 #                                   and it is printed last. Posted each time, even when the same
 #                                   text is already the latest, so it gives the rerun's start time
-#   gate.sh decide P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier]
-#                                   for PR P with no issue, after its "Spec" comment: comment
-#                                   "Decisions", then <answers> (may be empty when merge on ready is
-#                                   given), then, for merge on ready, the line
+#   gate.sh decide P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier
+#                                   | no-merge-on-ready]
+#                                   for PR P with no issue, after its Spec comment (one whose first
+#                                   word is "Spec"): comment "Decisions" on a line of its own, then
+#                                   <answers> (may be empty when a merge word is given), then:
+#                                   for merge on ready, the line
 #                                   "build-issue: approved by the owner on <date> ("<words>"); spec <sfp>; merge on ready"
 #                                   (", full tier too" with merge-on-ready-full-tier, which the
-#                                   owner's words must say). <sfp> is the first 12 hex digits of the
-#                                   sha256 of the latest Spec comment exactly as gh prints it
+#                                   owner's words must say; the words are never empty). <sfp> is the
+#                                   first 12 hex digits of the sha256 of the latest Spec comment
+#                                   exactly as gh prints it. With no-merge-on-ready, the line
+#                                   "build-issue: no merge on ready, by the owner on <date>". With
+#                                   neither, the latest Decisions comment's merge on ready line, as
+#                                   it is, carried over
 #   gate.sh decisions P             does PR P's merge on ready hold: does its latest Decisions
-#                                   comment record it, say "full tier" for the full tier, and is
-#                                   its <sfp> the latest Spec comment's now? Reads only
+#                                   comment (first line "Decisions") record it, say "full tier" for
+#                                   the full tier, and is its <sfp> the latest Spec comment's now?
+#                                   Reads only
 #   gate.sh landed <P>:<N> ...      a group of at most three merges, each PR P with its issue N:
 #                                   which landed (MERGED, its merge commit on the default branch),
 #                                   in landing order; which left the group; the group's text
@@ -184,18 +191,23 @@ post() {
   bounded "$GH" issue comment "$1" --body "$2" >/dev/null || die "commenting on issue $1 failed: $(why)"
   echo "commented on issue $1: $2"
 }
-# latest N <prefix>: the latest comment on issue or PR N that starts with <prefix>, from an account
-# GitHub marks OWNER, MEMBER or COLLABORATOR; an empty line when there is none
+# latest N <test>: the latest comment on issue or PR N whose body passes the jq <test>, from an
+# account GitHub marks OWNER, MEMBER or COLLABORATOR; an empty line when there is none
 latest() {
   bounded "$GH" issue view "$1" --json comments -q "[.comments[]
     | select(.authorAssociation == \"OWNER\" or .authorAssociation == \"MEMBER\" or .authorAssociation == \"COLLABORATOR\")
-    | .body | select(startswith(\"$2\"))] | last // \"\""
+    | .body | select($2)] | last // \"\""
 }
+# the tests that pick a Spec comment (its first word is Spec) and a Decisions comment (its first
+# line is Decisions, as decide writes it): "Specifically" and "Decisions look fine" are neither
+is_spec='test("^Spec([[:space:]:]|$)")'
+is_decisions='(split("\n")[0] | test("^Decisions[[:space:]]*$"))'
+
 # recorded N <body> [<more>]: is <body> already issue N's latest build-issue: comment, word for
 # word? A failure to read says <more> after why
 recorded() {
   local l
-  l=$(latest "$1" "build-issue:") || die "could not read issue $1's comments: $(why)${3:-}"
+  l=$(latest "$1" 'startswith("build-issue:")') || die "could not read issue $1's comments: $(why)${3:-}"
   [ "$l" = "$2" ]
 }
 # full_tier <words>: do the owner's words say "full tier", in any case?
@@ -209,12 +221,13 @@ merge_word() {
       mor="; merge on ready, full tier too";;
     *) usage "the last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$1'";;
   esac
+  [ -n "${2//[[:space:]]/}" ] || usage "merge on ready needs the owner's words, quoted; they are empty"
 }
 # spec_fp P: sets sfp, the first 12 hex digits of the sha256 of PR P's latest Spec comment as gh
 # prints it
 spec_fp() {
   command -v shasum >/dev/null || { echo "gate: shasum is not installed" >&2; exit 2; }
-  latest "$1" Spec > "$tmpd/spec" || die "could not read PR $1's comments: $(why)"
+  latest "$1" "$is_spec" > "$tmpd/spec" || die "could not read PR $1's comments: $(why)"
   [ -n "$(tr -d '[:space:]' < "$tmpd/spec")" ] || die "PR $1 has no Spec comment from the owner; post the spec first"
   sfp=$(shasum -a 256 < "$tmpd/spec" | cut -c1-12)
 }
@@ -348,7 +361,7 @@ approve)
 approval)
   [ $# -eq 1 ] || usage "approval needs an issue number"
   N=$1
-  a=$(latest "$N" "build-issue: approved") || die "could not read issue $N's comments: $(why)"
+  a=$(latest "$N" 'startswith("build-issue: approved")') || die "could not read issue $N's comments: $(why)"
   [ -n "$a" ] || die "issue $N has no approval comment; ask the owner to approve it as it reads now"
   re='; body ([0-9a-f]{12})(; merge on ready(, full tier too)?)?[[:space:]]*$'
   [[ $a =~ $re ]] || die "issue $N's latest approval comment names no body fingerprint; ask the owner to approve it as it reads now"
@@ -381,14 +394,25 @@ started)
   [ $# -eq 3 ] || echo "$where"
   ;;
 decide)
-  [ $# -eq 3 ] || [ $# -eq 5 ] || usage "decide needs P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier]"
+  case $# in
+    3|5) ;;
+    4) [ "$4" = no-merge-on-ready ] ||
+         usage "decide's fourth word is no-merge-on-ready, or give <owner's words> then a merge word, not '$4'";;
+    *) usage "decide needs P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier | no-merge-on-ready]";;
+  esac
   P=$1 D=$2 A=$3 mor= line=
-  [ -n "$A" ] || [ $# -eq 5 ] || usage "decide has nothing to record: no answers and no merge on ready"
-  if [ $# -eq 5 ]; then
-    W=$4; merge_word "$5" "$W"
-    spec_fp "$P"
-    line="build-issue: approved by the owner on $D (\"$W\"); spec $sfp$mor"
-  fi
+  case $# in
+    5) W=$4; merge_word "$5" "$W"
+       spec_fp "$P"
+       line="build-issue: approved by the owner on $D (\"$W\"); spec $sfp$mor";;
+    4) line="build-issue: no merge on ready, by the owner on $D";;
+    3) [ -n "$A" ] || usage "decide has nothing to record: no answers and no merge on ready"
+       # an earlier merge on ready stands until the owner cancels it: its line is carried over as
+       # it is, so its words, tier and spec fingerprint are the ones the owner gave
+       d=$(latest "$P" "$is_decisions") || die "could not read PR $P's comments: $(why)"
+       line=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
+       [ -n "$line" ] && echo "carried over from the latest Decisions comment: $line";;
+  esac
   body=Decisions
   [ -n "$A" ] && body+=$'\n\n'"$A"
   [ -n "$line" ] && body+=$'\n\n'"$line"
@@ -397,7 +421,7 @@ decide)
 decisions)
   [ $# -eq 1 ] || usage "decisions needs a PR number"
   P=$1
-  d=$(latest "$P" Decisions) || die "could not read PR $P's comments: $(why)"
+  d=$(latest "$P" "$is_decisions") || die "could not read PR $P's comments: $(why)"
   [ -n "$d" ] || die "PR $P has no Decisions comment from the owner; it waits for \"merge\""
   m=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
   re='\("(.*)"\); spec ([0-9a-f]{12}); merge on ready(, full tier too)?[[:space:]]*$'

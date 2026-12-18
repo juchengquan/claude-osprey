@@ -7,10 +7,10 @@ the recorded decisions. Wherever the rest of the skill names issue N, use the PR
 1. **Open the draft PR** before anything is built: make the build's worktree (section 3), commit
    nothing but an empty commit (`git commit --allow-empty -m "<title>"`), push it, and
    `gh pr create --draft`.
-2. **Post the spec** on the PR, as a comment starting `Spec`: what will change, in plain words for
-   the owner; acceptance items, each naming the test or command that checks it, as `file-issue`'s
-   section 2 says; and the open questions, found and put as its section 1 says
-   (`<skill dir>/../file-issue/SKILL.md`), each with your recommendation.
+2. **Post the spec** on the PR, as a comment whose first word is `Spec` (`Spec:`): what will
+   change, in plain words for the owner; acceptance items, each naming the test or command that
+   checks it, as `file-issue`'s section 2 says; and the open questions, found and put as its
+   section 1 says (`<skill dir>/../file-issue/SKILL.md`), each with your recommendation.
 3. **Ask** the owner the open questions, and record their answers, quoted, with
    `<skill dir>/gate.sh decide P <date> "<answers>"`: it comments `Decisions` on the PR. When their
    words asking for the PR said to merge it when ready ("build and merge"), add
@@ -20,6 +20,8 @@ the recorded decisions. Wherever the rest of the skill names issue N, use the PR
    the decisions comment. A spec with no open questions is still posted, and the builder starts at
    once, with a `Decisions` comment only when there is a merge on ready to record. After the
    `Decisions` comment the spec is never edited: an edited spec cancels its merge on ready.
+   Later answers go on with `decide` too; an earlier merge on ready carries over to them as it was
+   recorded, unless the owner says to cancel it: then add `no-merge-on-ready`.
 
 Then follow section 1 from **Claim**, and sections 2, 4, 5 and 6. Decisions that come up later go to
 the owner at once (section 5). The `Spec` and `Decisions` comments stand in for the approval: the

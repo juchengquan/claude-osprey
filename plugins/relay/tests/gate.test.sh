@@ -202,6 +202,8 @@ expect "approve, full tier without the owner's words saying full tier: refused" 
 run "$T/wt" approve 53 ready-for-agent 2026-12-18 "Build and merge #53, Full tier too" merge-on-ready-full-tier
 expect "approve, full tier, the owner's words say Full tier: recorded" 0 "commented on issue 53" \
   '[ "$(comments 53)" = "build-issue: approved by the owner on 2026-12-18 (\"Build and merge #53, Full tier too\"); body 9fd4c94081c9; merge on ready, full tier too" ]'
+run "$T/wt" approve 23 ready-for-agent 2026-12-18 "" merge-on-ready
+expect "approve, merge on ready with empty owner's words: refused" 2 "^gate: .*owner's words" one_line "no_comment 23" "! labelled 23"
 run "$T/wt" approve 23 ready-for-agent 2026-12-18 "go" merge
 expect "approve with a fifth word other than merge-on-ready: usage" 2 "^gate: .*merge-on-ready" "no_comment 23" "! labelled 23"
 run "$T/wt" approve 23 ready-for-agent 2026-12-18
@@ -305,6 +307,52 @@ failgh "issue view" 0
 run "$T/wt" decisions 62;  expect "decisions: gh fails: refused, not judged" 1 "^gate: could not read PR 62's comments: HTTP 502" one_line
 nofail
 run "$T/wt" decisions;     expect "decisions without a PR: usage" 2 "^gate: decisions needs"
+# PRs 70-74: Spec and Decisions match only as their own word, carry-over, cancel, empty words
+L70='build-issue: approved by the owner on 2026-12-18 ("build and merge"); spec 70e02a820485; merge on ready'
+spec 70; run "$T/wt" decide 70 2026-12-18 "" "build and merge" merge-on-ready
+printf '%s\n' 'Specifically, keep the rounding' >> "$STUB/comments/70"
+run "$T/wt" decisions 70
+expect "decisions: a later comment starting 'Specifically' is no Spec: merge on ready holds" 0 "^merge on ready holds: PR 70's .*\(spec 70e02a820485\); merge on ready$"
+printf '%s\n' 'Decisions look fine' >> "$STUB/comments/70"
+run "$T/wt" decisions 70
+expect "decisions: a later comment 'Decisions look fine' is no Decisions comment: merge on ready holds" 0 "^merge on ready holds: PR 70's"
+run "$T/wt" decide 70 2026-12-18 "" "" merge-on-ready
+expect "decide, merge on ready with empty owner's words: refused" 2 "^gate: .*owner's words" one_line '[ "$(comments 70 | grep -c "^Decisions⏎")" = 1 ]'
+run "$T/wt" decide 70 2026-12-18 "Q" " " merge-on-ready
+expect "decide, merge on ready with blank owner's words: refused" 2 "^gate: .*owner's words" '[ "$(comments 70 | grep -c "^Decisions⏎")" = 1 ]'
+run "$T/wt" decide 70 2026-12-18 "Q" merge-on-ready
+expect "decide, a fourth word other than no-merge-on-ready: usage" 2 "^gate: .*no-merge-on-ready" '[ "$(comments 70 | grep -c "^Decisions⏎")" = 1 ]'
+L71='build-issue: approved by the owner on 2026-12-18 ("build and merge, full tier too"); spec 70e02a820485; merge on ready, full tier too'
+spec 71; run "$T/wt" decide 71 2026-12-18 "" "build and merge, full tier too" merge-on-ready-full-tier
+run "$T/wt" decide 71 2026-12-19 "Q2: two decimals"
+expect "decide, answers only after merge on ready: carried over, same words and tier" 0 "carried over" \
+  '[ "$(comments 71 | tail -1)" = "Decisions⏎⏎Q2: two decimals⏎⏎$L71" ]'
+run "$T/wt" decisions 71
+expect "decisions: a carried-over full tier holds" 0 "^merge on ready holds: PR 71's .*; merge on ready, full tier too$"
+run "$T/wt" decide 71 2026-12-19 "Q3: no rounding" no-merge-on-ready
+expect "decide, no-merge-on-ready: cancelled in words" 0 "commented on issue 71" \
+  '[ "$(comments 71 | tail -1)" = "Decisions⏎⏎Q3: no rounding⏎⏎build-issue: no merge on ready, by the owner on 2026-12-19" ]'
+run "$T/wt" decisions 71
+expect "decisions: after the cancel, no merge on ready" 1 "^gate: PR 71's latest Decisions comment records no merge on ready" one_line
+run "$T/wt" decide 71 2026-12-19 "Q4: euros"
+expect "decide after the cancel: nothing to carry over" 0 "commented on issue 71" '[ "$(comments 71 | tail -1)" = "Decisions⏎⏎Q4: euros" ]'
+spec 72; run "$T/wt" decide 72 2026-12-18 "" "build and merge" merge-on-ready
+sed -i.bak '1s/.*/Spec: format the cart total, in euros/' "$STUB/comments/72" && rm "$STUB/comments/72.bak"
+run "$T/wt" decide 72 2026-12-19 "Q2: two decimals"
+expect "decide after the Spec was edited: the line is carried over as it was" 0 "carried over" \
+  '[ "$(comments 72 | tail -1)" = "Decisions⏎⏎Q2: two decimals⏎⏎$L70" ]'
+run "$T/wt" decisions 72
+expect "decisions: the Spec edit still cancels a carried-over merge on ready" 1 "^gate: PR 72's Spec changed since its Decisions comment \(decided spec 70e02a820485, now abf2bfad1894\)" one_line
+spec 73; run "$T/wt" decide 73 2026-12-18 "" "build and merge" merge-on-ready
+run "$T/wt" decide 73 2026-12-19 "" no-merge-on-ready
+expect "decide, a cancel alone: posted" 0 "commented on issue 73" \
+  '[ "$(comments 73 | tail -1)" = "Decisions⏎⏎build-issue: no merge on ready, by the owner on 2026-12-19" ]'
+spec 74; run "$T/wt" decide 74 2026-12-18 "" "build and merge" merge-on-ready
+failgh "issue view" 0
+run "$T/wt" decide 74 2026-12-19 "Q2"
+expect "decide, the earlier Decisions cannot be read: refused, nothing posted" 1 "^gate: could not read PR 74's comments: HTTP 502" one_line \
+  '[ "$(comments 74 | grep -c "^Decisions⏎")" = 1 ]'
+nofail
 
 echo "uptodate"
 run "$T/wt" uptodate 7;               expect "main not moved: up to date" 0 "up to date"
