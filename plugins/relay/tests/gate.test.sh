@@ -11,7 +11,8 @@ unset $(git rev-parse --local-env-vars 2>/dev/null) GIT_CONFIG_PARAMETERS
 here="$(cd "$(dirname "$0")" && pwd)"
 GATE="$here/../skills/build-issue/gate.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/relay-gate-test.XXXXXX")"
-trap 'rm -rf "$T"' EXIT
+# kill what the stand-in left running (see child), then remove everything
+trap 'kill $(cat "$T/stub/pids" 2>/dev/null) 2>/dev/null; rm -rf "$T"' EXIT
 export STUB="$T/stub" GATE_WAIT=2 GATE_INTERVAL=1
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
@@ -22,12 +23,20 @@ mkdir -p "$T/bin" "$STUB/pr/7" "$STUB/comments"
 # closed), status (one mergeStateStatus per line, each read takes the first until one is left),
 # merged (its merge commit). Files under $STUB: off-main (the next merge lands on a side branch),
 # move-on-ready and move-on-merge (the head moves when the PR is marked ready, or just before a
-# merge), hang (every call hangs), fail ("<command> <subcommand> <n>": that call fails after n
-# that succeed).
+# merge), hang (every call hangs, or only "<command> <subcommand>" when it says one),
+# hang-after-merge (a merge lands, then the call hangs), child (each call leaves a long-lived
+# child holding its output), child-ignores-term (that child alone ignores TERM), ignore-term
+# (calls and their children ignore TERM), fail
+# ("<command> <subcommand> <n>": that call fails after n that succeed). pids lists every
+# process a call left or became, so the test can see it ended.
 cat > "$T/bin/gh" <<'GH'
 #!/bin/bash
 echo "gh $*" >> "$STUB/calls.log"
-[ -f "$STUB/hang" ] && exec sleep 30
+[ -f "$STUB/ignore-term" ] && trap '' TERM
+if [ -f "$STUB/child-ignores-term" ]; then ( trap '' TERM; exec sleep 20 ) & echo $! >> "$STUB/pids"
+elif [ -f "$STUB/child" ]; then sleep 20 & echo $! >> "$STUB/pids"; fi
+hang() { echo $$ >> "$STUB/pids"; exec sleep 30; }
+[ -f "$STUB/hang" ] && { [ ! -s "$STUB/hang" ] || [ "$1 $2" = "$(cat "$STUB/hang")" ]; } && hang
 if [ -f "$STUB/fail" ]; then
   read -r f1 f2 fn < "$STUB/fail"
   if [ "$1 $2" = "$f1 $f2" ]; then
@@ -63,7 +72,8 @@ case "$1 $2" in
     to=main; [ -f "$STUB/off-main" ] && to=side && rm "$STUB/off-main"
     tmp="$STUB/merge.$$" && git clone -q "$o" "$tmp" && cd "$tmp" &&
       git merge -q --squash origin/feat/x && git commit -qm "PR #7" && git push -q origin "HEAD:refs/heads/$to" || exit 1
-    git rev-parse HEAD > "$pr/merged"; cd / && rm -rf "$tmp";;
+    git rev-parse HEAD > "$pr/merged"; cd / && rm -rf "$tmp"
+    if [ -f "$STUB/hang-after-merge" ]; then hang; fi;;
   "issue comment") shift 2; n=$1; shift; [ "$1" = --body ] && printf '%s\n' "$2" >> "$STUB/comments/$n";;
   *) echo "gh stand-in: unsupported: $*" >&2; exit 1;;
 esac
@@ -108,10 +118,28 @@ out=$(cd "$T/wt" && GATE_INTERVAL=0 "$GATE" uptodate 7 2>&1); rc=$?
 expect "GATE_INTERVAL=0: refused, no endless loop" 2 "^gate: GATE_INTERVAL"
 out=$(cd "$T/wt" && GATE_WAIT=soon "$GATE" uptodate 7 2>&1); rc=$?
 expect "GATE_WAIT not a number: refused" 2 "^gate: GATE_WAIT"
+# all_ended: every process the stand-in left or became has ended
+all_ended() { local p; for p in $(cat "$STUB/pids" 2>/dev/null); do kill -0 "$p" 2>/dev/null && return 1; done; return 0; }
+# timed <seconds> <dir> <gate args...>: run, and fail the run if it took longer
+timed() { local lim=$1 t0=$SECONDS; shift; run "$@"; took=$((SECONDS - t0)); [ "$took" -le "$lim" ] || out+=$'\n'"(took ${took}s)"; }
+in_time() { [ "$took" -le "$1" ]; }
 touch "$STUB/hang"
-out=$(cd "$T/wt" && GATE_CALL_LIMIT=1 "$GATE" uptodate 7 2>&1); rc=$?
-expect "a gh call that hangs: cut off and refused" 1 "^gate: .*timed out after 1s"
-rm "$STUB/hang"
+GATE_CALL_LIMIT=1 timed 6 "$T/wt" uptodate 7
+expect "a gh call that hangs: cut off and refused" 1 "^gate: .*timed out after 1s" "in_time 6" all_ended
+touch "$STUB/child"; : > "$STUB/pids"
+GATE_CALL_LIMIT=1 timed 6 "$T/wt" uptodate 7
+expect "a hung call's child is ended with it" 1 "^gate: .*timed out after 1s" "in_time 6" all_ended
+touch "$STUB/child-ignores-term"; : > "$STUB/pids"
+GATE_CALL_LIMIT=1 timed 6 "$T/wt" uptodate 7
+expect "the call ends on TERM, its child ignores it: the child is killed too" 1 "^gate: .*timed out after 1s" "in_time 6" all_ended
+rm "$STUB/child-ignores-term"
+touch "$STUB/ignore-term"; : > "$STUB/pids"
+GATE_CALL_LIMIT=1 timed 8 "$T/wt" uptodate 7
+expect "a call and child that ignore TERM: killed after the grace" 1 "^gate: .*timed out after 1s" "in_time 8" all_ended
+rm "$STUB/hang" "$STUB/ignore-term"; : > "$STUB/pids"
+timed 10 "$T/wt" uptodate 7
+expect "a child left holding the output does not keep the caller waiting" 0 "up to date" "in_time 10"
+kill $(cat "$STUB/pids") 2>/dev/null; rm "$STUB/child"; : > "$STUB/pids"
 
 echo "uptodate"
 run "$T/wt" uptodate 7;               expect "main not moved: up to date" 0 "up to date"
@@ -167,6 +195,9 @@ expect "ready: marked, waited out UNKNOWN, commented" 0 "commented on issue 3" r
 run "$T/wt" ready 7 4 "$H" docs-only
 docs_comment() { [ "$(cat "$STUB/comments/4")" = "build-issue: ready in PR #7 at $H; check not run (docs-only)" ]; }
 expect "ready, docs-only: says the check did not run" 0 "already ready" docs_comment
+status BLOCKED
+run "$T/wt" ready 7 6 "$H" "log x";   expect "already ready, then not CLEAN: back to draft too" 1 "^gate: .*MERGEABLE BLOCKED.*back to draft" "no_comment 6" is_draft
+rm "$STUB/pr/7/draft"; status CLEAN
 
 echo "merge"
 main_before=$(git --git-dir="$STUB/origin.git" rev-parse main)
@@ -189,6 +220,13 @@ run "$T/wt" merged 7;                 expect "merged, on an open PR: refused" 1 
 touch "$STUB/off-main"
 run "$T/wt" merge 7 "$H";             expect "merge commit not on main: refused" 1 "^gate: .*not on origin/main" main_unmoved
 rm "$STUB/pr/7/merged"
+echo "pr merge" > "$STUB/hang"
+GATE_CALL_LIMIT=1 run "$T/wt" merge 7 "$H"
+expect "the merge call hangs, nothing merged: no answer, not refused" 1 "^gate: no answer from GitHub .*gate.sh merged 7" main_unmoved "! grep -q refused <<<\"\$out\""
+rm "$STUB/hang"; touch "$STUB/hang-after-merge"
+GATE_CALL_LIMIT=1 run "$T/wt" merge 7 "$H"
+expect "the merge lands, then the call hangs: confirmed merged" 0 "merged as" "! main_unmoved"
+rm "$STUB/hang-after-merge" "$STUB/pr/7/merged"; git --git-dir="$STUB/origin.git" update-ref refs/heads/main "$main_before"
 run "$T/wt" merge 7 "$H"
 on_main() { [ "$(tail -1 <<<"$out")" = "$(git --git-dir="$STUB/origin.git" rev-parse main)" ]; }
 expect "merge: pinned squash merge, on main, sha printed last" 0 "merged as" on_main
@@ -199,12 +237,17 @@ run "$T/wt" ready 7 5 "$H" x;         expect "ready, on a merged PR: refused at 
 
 echo "cleanup"
 touch "$T/wt/leftover"
-run "$T/repo" cleanup "$T/wt" feat/x; expect "untracked files in the worktree: refused with git's reason" 1 "^gate: .*use --force" 'test -d "$T/wt"'
+run "$T/repo" cleanup "$T/wt" feat/x
+expect "untracked files in the worktree: refused with git's reason" 1 "^gate: could not remove the worktree $T/wt: .+; nothing removed" \
+  'test -d "$T/wt"' '! grep -q "no message" <<<"$out"'
 rm "$T/wt/leftover"
 run "$T/repo" cleanup "$T/wt" main;   expect "the default branch: refused" 1 "^gate: .*default branch" 'test -d "$T/wt"'
 run "$T/wt" cleanup "$T/wt" feat/x;   expect "from inside the worktree: refused" 1 "^gate: .*outside" 'test -d "$T/wt"'
 remote_x() { git --git-dir="$STUB/origin.git" show-ref -q refs/heads/feat/x; }
 run "$T/repo" cleanup "$T/nowhere" x; expect "a branch named like another's tail: that one untouched" 0 "remote branch x: already gone" remote_x
+git -C "$T/repo" push -q origin "$M:refs/heads/z/refs/heads/x"
+tail_x() { git --git-dir="$STUB/origin.git" show-ref -q refs/heads/z/refs/heads/x; }
+run "$T/repo" cleanup "$T/nowhere" x; expect "a branch ending in refs/heads/<branch>: untouched" 0 "remote branch x: already gone" tail_x
 tip=$(git -C "$T/repo" rev-parse feat/x)
 gone() { [ ! -d "$T/wt" ] && ! git -C "$T/repo" show-ref -q refs/heads/feat/x && ! remote_x; }
 run "$T/repo" cleanup "$T/wt" feat/x; expect "cleanup: worktree, local and remote branch removed, old tip printed" 0 "deleted remote branch feat/x" gone 'grep -q "its tip was $tip" <<<"$out"'

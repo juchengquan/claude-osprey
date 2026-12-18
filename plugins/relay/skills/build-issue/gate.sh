@@ -32,18 +32,30 @@ seconds() { [[ $2 =~ ^[0-9]+$ ]] && [ "$2" -gt 0 ] || usage "$1 must be a whole 
 WAIT=${GATE_WAIT:-120} INTERVAL=${GATE_INTERVAL:-5} LIMIT=${GATE_CALL_LIMIT:-60}
 seconds GATE_WAIT "$WAIT"; seconds GATE_INTERVAL "$INTERVAL"; seconds GATE_CALL_LIMIT "$LIMIT"
 GH=$(command -v gh || command -v gh-cli) || { echo "gate: neither gh nor gh-cli is installed" >&2; exit 2; }
-errf=$(mktemp "${TMPDIR:-/tmp}/relay-gate.XXXXXX") || { echo "gate: cannot make a temporary file" >&2; exit 2; }
-trap 'rm -f "$errf"' EXIT
+tmpd=$(mktemp -d "${TMPDIR:-/tmp}/relay-gate.XXXXXX") || { echo "gate: cannot make a temporary directory" >&2; exit 2; }
+trap 'rm -rf "$tmpd"' EXIT
+errf=$tmpd/err outf=$tmpd/out
 
-# bounded <command...>: run it with its stderr kept for why, stopped after LIMIT seconds
+# bounded <command...>: run it with its stderr kept for why, and its output printed when it ends.
+# It runs as its own process group (set -m), its output in a file, so neither a child it leaves
+# behind nor one that holds the output open can keep the caller waiting. After LIMIT seconds the
+# group gets TERM, and KILL two seconds later; then it returns 124.
 bounded() {
-  local pid dog rc
-  "$@" 2>"$errf" & pid=$!
-  ( trap 'kill $s 2>/dev/null; exit' TERM; sleep "$LIMIT" & s=$!; wait $s; kill "$pid" ) >/dev/null 2>&1 &
-  dog=$!
-  wait "$pid"; rc=$?
-  kill "$dog" 2>/dev/null; wait "$dog" 2>/dev/null
-  [ "$rc" = 143 ] && { echo "timed out after ${LIMIT}s" > "$errf"; return 124; }
+  local rc
+  rm -f "$tmpd/timeout"
+  (
+    set -m
+    "$@" </dev/null >"$outf" 2>"$errf" & pid=$!
+    ( sleep "$LIMIT"; touch "$tmpd/timeout"; kill -TERM -- -"$pid"; sleep 2; kill -KILL -- -"$pid" ) </dev/null >/dev/null 2>&1 &
+    dog=$!
+    wait "$pid"; rc=$?
+    [ -f "$tmpd/timeout" ] && kill -KILL -- -"$pid"   # what outlived the TERM, children included
+    kill -- -"$dog"
+    exit "$rc"
+  ) 2>/dev/null
+  rc=$?
+  [ -f "$tmpd/timeout" ] && { echo "timed out after ${LIMIT}s" > "$errf"; return 124; }
+  cat "$outf"
   return "$rc"
 }
 # why: the last line the failed call printed
@@ -135,9 +147,9 @@ ready)
   full_sha "$H"
   pr_state "$P"
   [ "$head" = "$H" ] || die "PR $P's head is $head, not $H: it moved; gate the new head"
+  undo=$P   # from here on, any failure leaves the PR a draft, whoever marked it ready
   if [ "$draft" = true ]; then
     bounded "$GH" pr ready "$P" >/dev/null || die "gh pr ready $P failed: $(why)"
-    undo=$P
     echo "marked PR #$P ready for review"
   else echo "PR #$P already ready for review"; fi
   pr_state "$P"
@@ -158,8 +170,12 @@ merge)
   [ "$head" = "$H" ] || die "PR $P's head is $head, not the ready commit $H: it changed after it was checked; nothing merged"
   [ "$draft" = false ] || die "PR $P is a draft; nothing merged"
   [ "$mergeable $status" = "MERGEABLE CLEAN" ] || die "PR $P reads $mergeable $status, not MERGEABLE CLEAN; nothing merged"
-  bounded "$GH" pr merge "$P" --squash --match-head-commit "$H" >/dev/null ||
-    die "GitHub refused to merge PR $P at $H: $(why)"
+  bounded "$GH" pr merge "$P" --squash --match-head-commit "$H" >/dev/null; rc=$?
+  if [ "$rc" = 124 ]; then
+    # no answer is not a refusal: GitHub may have merged it; look once
+    s=$(bounded "$GH" pr view "$P" --json state -q .state)
+    [ "$s" = MERGED ] || die "no answer from GitHub on merging PR $P within ${LIMIT}s; it may still merge: check with gate.sh merged $P"
+  elif [ "$rc" != 0 ]; then die "GitHub refused to merge PR $P at $H: $(why)"; fi
   confirm_merged "$P"
   ;;
 merged)
