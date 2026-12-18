@@ -8,7 +8,7 @@ the approved ones") rests on the latest approval comment, its `merge on ready` i
 says `merge on ready`. If the body changed since, which voids both, or there is no approval, show
 the owner the issue as it reads and ask for approval; build nothing until they give it. A PR with
 no issue has no approval to check: its `Spec` and `Decisions` comments stand in for it
-([spec.md](spec.md)).
+([spec.md](spec.md)), and `<skill dir>/gate.sh decisions P` says whether its merge on ready holds.
 
 ## Taking over
 

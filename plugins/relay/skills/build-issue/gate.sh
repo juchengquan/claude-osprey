@@ -43,7 +43,19 @@
 #                                   comment "build-issue: <run> on <HEAD sha>; output <where>".
 #                                   Without <where> (a command run), <where> is the log
 #                                   <git dir>/relay/<run>-<short sha>.log: its directory is made,
-#                                   and it is printed last
+#                                   and it is printed last. Posted each time, even when the same
+#                                   text is already the latest, so it gives the rerun's start time
+#   gate.sh decide P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier]
+#                                   for PR P with no issue, after its "Spec" comment: comment
+#                                   "Decisions", then <answers> (may be empty when merge on ready is
+#                                   given), then, for merge on ready, the line
+#                                   "build-issue: approved by the owner on <date> ("<words>"); spec <sfp>; merge on ready"
+#                                   (", full tier too" with merge-on-ready-full-tier, which the
+#                                   owner's words must say). <sfp> is the first 12 hex digits of the
+#                                   sha256 of the latest Spec comment exactly as gh prints it
+#   gate.sh decisions P             does PR P's merge on ready hold: does its latest Decisions
+#                                   comment record it, say "full tier" for the full tier, and is
+#                                   its <sfp> the latest Spec comment's now? Reads only
 #   gate.sh landed <P>:<N> ...      a group of at most three merges, each PR P with its issue N:
 #                                   which landed (MERGED, its merge commit on the default branch),
 #                                   in landing order; which left the group; the group's text
@@ -68,9 +80,10 @@
 #
 # Exit codes: 0 done; 1 a condition failed or a call failed, as one line starting "gate:", and
 # nothing after it ran; 2 a usage error or a missing tool; 3 (uptodate only) rebase.
-# A comment that is already the issue's latest "build-issue:" comment, word for word, is not
-# posted again: it says "already recorded", so a rerun after a failure is safe. A group names each
-# PR once. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
+# Only comments from accounts GitHub marks OWNER, MEMBER or COLLABORATOR are read. A comment that
+# is already the issue's latest "build-issue:" comment, word for word, is not posted again (started
+# aside): it says "already recorded", so a rerun after a failure is safe. A group names each PR and
+# each issue once. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
 # GitHub, polled every GATE_INTERVAL seconds (default 5); GATE_CALL_LIMIT (default 60) bounds
 # each gh call and each git call that reaches origin. Needs git and gh (or gh-cli); approve and
 # approval need shasum too.
@@ -164,16 +177,46 @@ rebase() { echo "rebase: $*"; exit 3; }
 # comment N <body>: post it on issue N, and say so
 comment() {
   if recorded "$1" "$2"; then echo "already recorded on issue $1: $2"; return; fi
+  post "$1" "$2"
+}
+# post N <body>: post it on issue (or PR) N, and say so
+post() {
   bounded "$GH" issue comment "$1" --body "$2" >/dev/null || die "commenting on issue $1 failed: $(why)"
   echo "commented on issue $1: $2"
 }
-# recorded N <body>: is <body> already issue N's latest build-issue: comment, word for word?
+# latest N <prefix>: the latest comment on issue or PR N that starts with <prefix>, from an account
+# GitHub marks OWNER, MEMBER or COLLABORATOR; an empty line when there is none
+latest() {
+  bounded "$GH" issue view "$1" --json comments -q "[.comments[]
+    | select(.authorAssociation == \"OWNER\" or .authorAssociation == \"MEMBER\" or .authorAssociation == \"COLLABORATOR\")
+    | .body | select(startswith(\"$2\"))] | last // \"\""
+}
+# recorded N <body> [<more>]: is <body> already issue N's latest build-issue: comment, word for
+# word? A failure to read says <more> after why
 recorded() {
   local l
-  l=$(bounded "$GH" issue view "$1" --json comments \
-        -q '[.comments[].body | select(startswith("build-issue:"))] | last // ""') ||
-    die "could not read issue $1's comments: $(why)"
+  l=$(latest "$1" "build-issue:") || die "could not read issue $1's comments: $(why)${3:-}"
   [ "$l" = "$2" ]
+}
+# full_tier <words>: do the owner's words say "full tier", in any case?
+full_tier() { [[ $(tr '[:upper:]' '[:lower:]' <<<"$1") == *"full tier"* ]]; }
+# merge_word <word> <owner's words>: sets mor from merge-on-ready or merge-on-ready-full-tier
+merge_word() {
+  case $1 in
+    merge-on-ready) mor="; merge on ready";;
+    merge-on-ready-full-tier)
+      full_tier "$2" || usage "merge-on-ready-full-tier needs the owner's words to say \"full tier\", and '$2' does not"
+      mor="; merge on ready, full tier too";;
+    *) usage "the last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$1'";;
+  esac
+}
+# spec_fp P: sets sfp, the first 12 hex digits of the sha256 of PR P's latest Spec comment as gh
+# prints it
+spec_fp() {
+  command -v shasum >/dev/null || { echo "gate: shasum is not installed" >&2; exit 2; }
+  latest "$1" Spec > "$tmpd/spec" || die "could not read PR $1's comments: $(why)"
+  [ -n "$(tr -d '[:space:]' < "$tmpd/spec")" ] || die "PR $1 has no Spec comment from the owner; post the spec first"
+  sfp=$(shasum -a 256 < "$tmpd/spec" | cut -c1-12)
 }
 # fingerprint N: sets fp, the first 12 hex digits of the sha256 of issue N's body as gh prints it,
 # hashed byte for byte (a body's own trailing newlines count)
@@ -186,13 +229,14 @@ fingerprint() {
 # branch>), printed in landing order with those that left; sets gp, gn, gc (PR, issue, merge
 # commit, in landing order), last, and grp (the group's text, empty for one)
 group() {
-  local pair p n s st c i seen=
+  local pair p n s st c i seen= seen_n=
   [ $# -ge 1 ] || usage "a group needs at least one <P>:<N>"
   [ $# -le 3 ] || usage "a group is at most three PRs, not $#"
   for pair in "$@"; do
     [[ $pair =~ ^[0-9]+:[0-9]+$ ]] || usage "each PR in a group is <P>:<N>, the PR and its issue, not '$pair'"
     [[ " $seen " == *" ${pair%%:*} "* ]] && usage "PR ${pair%%:*} is named twice in the group"
-    seen+=" ${pair%%:*}"
+    [[ " $seen_n " == *" ${pair#*:} "* ]] && usage "issue ${pair#*:} is named twice in the group"
+    seen+=" ${pair%%:*}" seen_n+=" ${pair#*:}"
   done
   default_branch
   fetch
@@ -293,16 +337,7 @@ merged)
 approve)
   [ $# -eq 4 ] || [ $# -eq 5 ] || usage "approve needs N <label> <date> <owner's words> [merge-on-ready | merge-on-ready-full-tier]"
   N=$1 L=$2 D=$3 W=$4 mor=
-  if [ $# -eq 5 ]; then
-    case $5 in
-      merge-on-ready) mor="; merge on ready";;
-      merge-on-ready-full-tier)
-        [[ $(tr '[:upper:]' '[:lower:]' <<<"$W") == *"full tier"* ]] ||
-          usage "merge-on-ready-full-tier needs the owner's words to say \"full tier\", and '$W' does not"
-        mor="; merge on ready, full tier too";;
-      *) usage "approve's last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$5'";;
-    esac
-  fi
+  [ $# -eq 5 ] && merge_word "$5" "$W"
   fingerprint "$N"
   # making a label that exists fails, harmlessly; adding a missing one is what fails
   bounded "$GH" label create "$L" >/dev/null && echo "created the label $L"
@@ -313,10 +348,7 @@ approve)
 approval)
   [ $# -eq 1 ] || usage "approval needs an issue number"
   N=$1
-  a=$(bounded "$GH" issue view "$N" --json comments \
-        -q '[.comments[] | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") | .body
-             | select(startswith("build-issue: approved"))] | last // ""') ||
-    die "could not read issue $N's comments: $(why)"
+  a=$(latest "$N" "build-issue: approved") || die "could not read issue $N's comments: $(why)"
   [ -n "$a" ] || die "issue $N has no approval comment; ask the owner to approve it as it reads now"
   re='; body ([0-9a-f]{12})(; merge on ready(, full tier too)?)?[[:space:]]*$'
   [[ $a =~ $re ]] || die "issue $N's latest approval comment names no body fingerprint; ask the owner to approve it as it reads now"
@@ -345,8 +377,38 @@ started)
     gd=$(git rev-parse --absolute-git-dir) && mkdir -p "$gd/relay" 2>"$errf" || die "could not make the log directory: $(why)"
     where="$gd/relay/$R-$(git rev-parse --short HEAD).log"
   fi
-  comment "$N" "build-issue: $R on $sha; output $where"
+  post "$N" "build-issue: $R on $sha; output $where"
   [ $# -eq 3 ] || echo "$where"
+  ;;
+decide)
+  [ $# -eq 3 ] || [ $# -eq 5 ] || usage "decide needs P <date> <answers> [<owner's words> merge-on-ready | merge-on-ready-full-tier]"
+  P=$1 D=$2 A=$3 mor= line=
+  [ -n "$A" ] || [ $# -eq 5 ] || usage "decide has nothing to record: no answers and no merge on ready"
+  if [ $# -eq 5 ]; then
+    W=$4; merge_word "$5" "$W"
+    spec_fp "$P"
+    line="build-issue: approved by the owner on $D (\"$W\"); spec $sfp$mor"
+  fi
+  body=Decisions
+  [ -n "$A" ] && body+=$'\n\n'"$A"
+  [ -n "$line" ] && body+=$'\n\n'"$line"
+  post "$P" "$body"
+  ;;
+decisions)
+  [ $# -eq 1 ] || usage "decisions needs a PR number"
+  P=$1
+  d=$(latest "$P" Decisions) || die "could not read PR $P's comments: $(why)"
+  [ -n "$d" ] || die "PR $P has no Decisions comment from the owner; it waits for \"merge\""
+  m=$(grep '^build-issue: approved by the owner on ' <<<"$d" | tail -1)
+  re='\("(.*)"\); spec ([0-9a-f]{12}); merge on ready(, full tier too)?[[:space:]]*$'
+  [[ $m =~ $re ]] || die "PR $P's latest Decisions comment records no merge on ready; it waits for \"merge\""
+  W=${BASH_REMATCH[1]} dfp=${BASH_REMATCH[2]} ft=${BASH_REMATCH[3]}
+  [ -z "$ft" ] || full_tier "$W" ||
+    die "PR $P's Decisions comment records merge on ready, full tier too, but the owner's words ('$W') do not say \"full tier\"; it waits for \"merge\""
+  spec_fp "$P"
+  [ "$dfp" = "$sfp" ] ||
+    die "PR $P's Spec changed since its Decisions comment (decided spec $dfp, now $sfp), which cancels its merge on ready; ask the owner again"
+  echo "merge on ready holds: PR $P's Spec is as decided (spec $sfp); merge on ready$ft"
   ;;
 landed)
   group "$@"
@@ -393,7 +455,7 @@ record)
   for i in "${!gc[@]}"; do
     c="build-issue: merged in PR #${gp[i]} as ${gc[i]}; $res"
     [ -n "$grp" ] && c+="; $grp; ${gc[i]} is this issue's merge"
-    if recorded "${gn[i]}" "$c"; then echo "already recorded on issue ${gn[i]}: $c"
+    if recorded "${gn[i]}" "$c" "${posted:+; already recorded on $posted}"; then echo "already recorded on issue ${gn[i]}: $c"
     else
       bounded "$GH" issue comment "${gn[i]}" --body "$c" >/dev/null ||
         die "commenting on issue ${gn[i]} failed: $(why)${posted:+; already recorded on $posted}"

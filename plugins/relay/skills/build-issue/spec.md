@@ -11,16 +11,19 @@ the recorded decisions. Wherever the rest of the skill names issue N, use the PR
    the owner; acceptance items, each naming the test or command that checks it, as `file-issue`'s
    section 2 says; and the open questions, found and put as its section 1 says
    (`<skill dir>/../file-issue/SKILL.md`), each with your recommendation.
-3. **Ask** the owner the open questions, and record on the PR one comment starting `Decisions`,
-   quoting them: their answers, and `merge on ready` when their words asking for the PR said to
-   merge it when ready ("build and merge"), `merge on ready, full tier too` only when they also said
-   "full tier too". Only then does the builder start (section 4), given the PR in place of the
-   issue, with links to the spec and the decisions comment. A spec with no open questions is still
-   posted, and the builder starts at once, with a `Decisions` comment only when there is a merge on
-   ready to record.
+3. **Ask** the owner the open questions, and record their answers, quoted, with
+   `<skill dir>/gate.sh decide P <date> "<answers>"`: it comments `Decisions` on the PR. When their
+   words asking for the PR said to merge it when ready ("build and merge"), add
+   `"<their words>" merge-on-ready`, or `merge-on-ready-full-tier` only when they also said "full
+   tier too": the comment then records merge on ready against the spec's fingerprint. Only then does
+   the builder start (section 4), given the PR in place of the issue, with links to the spec and
+   the decisions comment. A spec with no open questions is still posted, and the builder starts at
+   once, with a `Decisions` comment only when there is a merge on ready to record. After the
+   `Decisions` comment the spec is never edited: an edited spec cancels its merge on ready.
 
 Then follow section 1 from **Claim**, and sections 2, 4, 5 and 6. Decisions that come up later go to
 the owner at once (section 5). The `Spec` and `Decisions` comments stand in for the approval: the
 PR gets no approval label or approval comment, and taking it over or reporting on it reads them
-instead. It waits for "merge" unless its `Decisions` comment says `merge on ready`; then
-[merge.md](merge.md) **Merge on ready** applies, with that comment in place of the approval.
+instead. It waits for "merge" unless `<skill dir>/gate.sh decisions P` holds: the latest
+`Decisions` comment from the owner's side records merge on ready, and the spec is as it was then.
+[merge.md](merge.md) **Merge on ready** then applies, with that comment in place of the approval.

@@ -31,7 +31,7 @@ mkdir -p "$T/bin" "$STUB/pr/7" "$STUB/comments"
 # process a call left or became, so the test can see it ended. Issue N: $STUB/issue/N/body (its
 # body, exactly; none is empty), labels and assignees (one per line), missing (present: no such
 # issue); $STUB/comments/N (one comment per line, by the owner, or by an author GitHub marks
-# ASSOC when the line starts "[ASSOC] ");
+# ASSOC when the line starts "[ASSOC] "; a comment's newlines are written ⏎);
 # $STUB/labels (the repository's labels). Any other PR number is open unless pr/<n>/merged says.
 cat > "$T/bin/gh" <<'GH'
 #!/bin/bash
@@ -78,7 +78,7 @@ case "$1 $2" in
       git merge -q --squash origin/feat/x && git commit -qm "PR #7" && git push -q origin "HEAD:refs/heads/$to" || exit 1
     git rev-parse HEAD > "$pr/merged"; cd / && rm -rf "$tmp"
     if [ -f "$STUB/hang-after-merge" ]; then hang; fi;;
-  "issue comment") shift 2; n=$1; shift; [ "$1" = --body ] && printf '%s\n' "$2" >> "$STUB/comments/$n";;
+  "issue comment") shift 2; n=$1; shift; [ "$1" = --body ] && printf '%s\n' "${2//$'\n'/⏎}" >> "$STUB/comments/$n";;
   "issue view")
     i="$STUB/issue/$3"; touch "$STUB/comments/$3"
     [ -f "$i/missing" ] && { echo "GraphQL: Could not resolve to an issue with the number of $3." >&2; exit 1; }
@@ -86,7 +86,7 @@ case "$1 $2" in
     jq -n --rawfile b "$i/body" --rawfile c "$STUB/comments/$3" \
       '{body: $b, comments: ($c | split("\n") | map(select(. != "")) | map(
          if test("^\\[[A-Z_]+\\] ") then capture("^\\[(?<a>[A-Z_]+)\\] (?<b>.*)$") | {authorAssociation: .a, body: .b}
-         else {authorAssociation: "OWNER", body: .} end))}' | out;;
+         else {authorAssociation: "OWNER", body: .} end | .body |= gsub("⏎"; "\n")))}' | out;;
   "label create") grep -qxF "$3" "$STUB/labels" 2>/dev/null && { echo "label with name \"$3\" already exists; use \`--force\` to update its color and description" >&2; exit 1; }
     echo "$3" >> "$STUB/labels";;
   "issue edit")
@@ -187,6 +187,16 @@ expect "approve, merge on ready for the full tier too: comment ends '; merge on 
 run "$T/wt" approve 21 ready-for-agent 2026-12-18 "go ahead with #21"
 expect "approve again, the same approval: already recorded, not posted twice" 0 "already recorded on issue 21" \
   '[ "$(comments 21 | grep -c .)" = 1 ]'
+body 56 'Format the cart total'; body 57 'Format the cart total'
+printf '%s\n' '[NONE] build-issue: approved by the owner on 2026-12-18 ("go"); body 9fd4c94081c9' > "$STUB/comments/56"
+run "$T/wt" approve 56 ready-for-agent 2026-12-18 "go"
+expect "approve, an outsider posted the same text first: the owner's approval is still posted" 0 "commented on issue 56" \
+  '[ "$(comments 56 | tail -1)" = "build-issue: approved by the owner on 2026-12-18 (\"go\"); body 9fd4c94081c9" ]' \
+  '[ "$(comments 56 | grep -c .)" = 2 ]'
+failgh "issue view" 1
+run "$T/wt" approve 57 ready-for-agent 2026-12-18 "go"
+expect "approve, its comments cannot be read to look for a repeat: refused, nothing posted" 1 "^gate: could not read issue 57's comments: HTTP 502" "no_comment 57"
+nofail
 run "$T/wt" approve 23 ready-for-agent 2026-12-18 "build and merge #23" merge-on-ready-full-tier
 expect "approve, full tier without the owner's words saying full tier: refused" 2 "^gate: .*full tier" one_line "no_comment 23" "! labelled 23"
 run "$T/wt" approve 53 ready-for-agent 2026-12-18 "Build and merge #53, Full tier too" merge-on-ready-full-tier
@@ -249,6 +259,52 @@ run "$T/wt" claim 23 feat/x;        expect "claim without a worktree: usage" 2 "
 run "$T/wt" claim 21 feat/x /w/wt
 expect "claim again: already recorded, not posted twice" 0 "already recorded on issue 21" \
   '[ "$(comments 21 | grep -c "building on")" = 1 ]'
+
+echo "decide and decisions"
+# PRs with no issue, 60-67. A Spec comment's fingerprint is of the comment as gh prints it.
+spec() { printf '%s\n' "${2:-Spec: format the cart total}" >> "$STUB/comments/$1"; }
+D60="Decisions⏎⏎Q1: in euros (recommended, accepted)⏎⏎build-issue: approved by the owner on 2026-12-18 (\"build and merge\"); spec 70e02a820485; merge on ready"
+run "$T/wt" decide 60 2026-12-18 "" "build and merge" merge-on-ready
+expect "decide before the Spec is posted: refused, nothing posted" 1 "^gate: PR 60 has no Spec comment" one_line "no_comment 60"
+spec 60
+run "$T/wt" decide 60 2026-12-18 $'Q1: in euros (recommended, accepted)' "build and merge" merge-on-ready
+expect "decide: answers and merge on ready, with the Spec's fingerprint" 0 "commented on issue 60" '[ "$(comments 60 | tail -1)" = "$D60" ]'
+run "$T/wt" decide 60 2026-12-18 "" "build and merge" merge-on-ready-full-tier
+expect "decide, full tier without the owner's words saying full tier: refused" 2 "^gate: .*full tier" one_line '[ "$(comments 60 | grep -c .)" = 2 ]'
+run "$T/wt" decide 60 2026-12-18 ""
+expect "decide with nothing to record: usage" 2 "^gate: decide has nothing to record" '[ "$(comments 60 | grep -c .)" = 2 ]'
+spec 61
+run "$T/wt" decide 61 2026-12-18 "Q1: in euros"
+expect "decide, answers only: no merge on ready line" 0 "commented on issue 61" '[ "$(comments 61 | tail -1)" = "Decisions⏎⏎Q1: in euros" ]'
+run "$T/wt" decisions 60
+expect "decisions: the Spec is as decided, merge on ready" 0 "^merge on ready holds: PR 60's Spec is as decided \(spec 70e02a820485\); merge on ready$"
+spec 62; run "$T/wt" decide 62 2026-12-18 "" "build and merge, Full tier too" merge-on-ready-full-tier
+run "$T/wt" decisions 62
+expect "decisions: full tier too, the owner's words say so" 0 "^merge on ready holds: PR 62's .*; merge on ready, full tier too$"
+run "$T/wt" decisions 61
+expect "decisions: answers only: no merge on ready" 1 "^gate: PR 61's latest Decisions comment records no merge on ready" one_line
+spec 63
+run "$T/wt" decisions 63
+expect "decisions: no Decisions comment: no merge on ready" 1 "^gate: PR 63 has no Decisions comment" one_line
+spec 64; printf '%s\n' "[NONE] $D60" >> "$STUB/comments/64"
+run "$T/wt" decisions 64
+expect "decisions: only an outsider's Decisions comment: does not count" 1 "^gate: PR 64 has no Decisions comment" one_line
+spec 65; printf '%s\n' "$D60" 'Decisions⏎⏎Q2: two decimals' >> "$STUB/comments/65"
+run "$T/wt" decisions 65
+expect "decisions: the latest Decisions comment decides" 1 "^gate: PR 65's latest Decisions comment records no merge on ready" one_line
+spec 66; printf '%s\n' 'Decisions⏎⏎build-issue: approved by the owner on 2026-12-18 ("build and merge"); spec 70e02a820485; merge on ready, full tier too' >> "$STUB/comments/66"
+run "$T/wt" decisions 66
+expect "decisions: full tier recorded without the words: refused" 1 "^gate: PR 66's Decisions comment records merge on ready, full tier too, but the owner's words" one_line
+spec 67; printf '%s\n' "$D60" >> "$STUB/comments/67"; spec 67 "[NONE] Spec: format the cart total, in euros"
+run "$T/wt" decisions 67
+expect "decisions: a later Spec from an outsider does not count" 0 "^merge on ready holds: PR 67's"
+sed -i.bak '1s/.*/Spec: format the cart total, in euros/' "$STUB/comments/60" && rm "$STUB/comments/60.bak"
+run "$T/wt" decisions 60
+expect "decisions: the Spec edited after the Decisions comment: merge on ready cancelled" 1 "^gate: PR 60's Spec changed since its Decisions comment \(decided spec 70e02a820485, now abf2bfad1894\)" one_line
+failgh "issue view" 0
+run "$T/wt" decisions 62;  expect "decisions: gh fails: refused, not judged" 1 "^gate: could not read PR 62's comments: HTTP 502" one_line
+nofail
+run "$T/wt" decisions;     expect "decisions without a PR: usage" 2 "^gate: decisions needs"
 
 echo "uptodate"
 run "$T/wt" uptodate 7;               expect "main not moved: up to date" 0 "up to date"
@@ -314,6 +370,9 @@ log="$gitdir/relay/check-${H:0:7}.log"
 run "$T/wt" started 25 check
 expect "started, a command: its log's directory made, comment names the head and the log, log printed last" 0 "commented on issue 25" \
   '[ "$(comments 25)" = "build-issue: check on $H; output $log" ]' '[ "$(tail -1 <<<"$out")" = "$log" ]' 'test -d "$gitdir/relay"'
+run "$T/wt" started 25 check
+expect "started again on the same head: posted again, so its start time is the rerun's" 0 "commented on issue 25" \
+  '[ "$(comments 25 | grep -c "^build-issue: check on $H; output $log$")" = 2 ]'
 run "$T/wt" started 25 review-round-1 "the findings comment on PR #7 for that head (Reviewed at $H)"
 expect "started, a review round: comment names where its findings go" 0 "commented on issue 25" \
   '[ "$(comments 25 | tail -1)" = "build-issue: review-round-1 on $H; output the findings comment on PR #7 for that head (Reviewed at $H)" ]'
@@ -391,6 +450,7 @@ expect "landed: nothing landed: refused" 1 "^gate: no PR in the group landed on 
 run "$T/repo" landed 7:17 8:18 9:19 11:21; expect "landed: more than three: usage" 2 "^gate: a group is at most three"
 run "$T/repo" landed 8;                    expect "landed: a PR without its issue: usage" 2 "^gate: .*<P>:<N>"
 run "$T/repo" landed 8:18 8:19;            expect "landed: the same PR twice: usage" 2 "^gate: PR 8 is named twice"
+run "$T/repo" landed 8:18 9:18;            expect "landed: the same issue twice: usage" 2 "^gate: issue 18 is named twice"
 
 echo "record"
 last() { comments "$1" | tail -1; }
@@ -437,6 +497,10 @@ run "$T/repo" record green "$B" /r/b.json /r/b.log 8:43 9:44
 expect "record, a comment fails part way: refused, naming what was posted" 1 "^gate: commenting on issue 44 failed: HTTP 502.*; already recorded on issue 43$" last_gate_line "no_comment 44"
 nofail
 run "$T/repo" record green "$B" /r/b.json /r/b.log 9:19 9:20; expect "record, the same PR twice: usage" 2 "^gate: PR 9 is named twice"
+failgh "issue view" 1
+run "$T/repo" record green "$B" /r/b.json /r/b.log 8:58 9:59
+expect "record, a comment read fails part way: refused, naming what was posted" 1 "^gate: could not read issue 59's comments: HTTP 502.*; already recorded on issue 58$" last_gate_line "no_comment 59"
+nofail
 failgh "issue comment" 1
 run "$T/repo" record green "$B" /r/b.json /r/b.log 7:50 8:51 9:52
 expect "record, fails on the second of three" 1 "^gate: commenting on issue 51 failed" "no_comment 51" "no_comment 52"
