@@ -28,7 +28,9 @@ mkdir -p "$T/bin" "$STUB/pr/7" "$STUB/comments"
 # child holding its output), child-ignores-term (that child alone ignores TERM), ignore-term
 # (calls and their children ignore TERM), fail
 # ("<command> <subcommand> <n>": that call fails after n that succeed). pids lists every
-# process a call left or became, so the test can see it ended.
+# process a call left or became, so the test can see it ended. Issue N: $STUB/issue/N/body (its
+# body, exactly), labels and assignees (one per line); $STUB/comments/N (one comment per line);
+# $STUB/labels (the repository's labels). Any other PR number is open unless pr/<n>/merged says.
 cat > "$T/bin/gh" <<'GH'
 #!/bin/bash
 echo "gh $*" >> "$STUB/calls.log"
@@ -75,6 +77,21 @@ case "$1 $2" in
     git rev-parse HEAD > "$pr/merged"; cd / && rm -rf "$tmp"
     if [ -f "$STUB/hang-after-merge" ]; then hang; fi;;
   "issue comment") shift 2; n=$1; shift; [ "$1" = --body ] && printf '%s\n' "$2" >> "$STUB/comments/$n";;
+  "issue view")
+    i="$STUB/issue/$3"; touch "$STUB/comments/$3"
+    [ -f "$i/body" ] || { echo "GraphQL: Could not resolve to an issue with the number of $3." >&2; exit 1; }
+    jq -n --rawfile b "$i/body" --rawfile c "$STUB/comments/$3" \
+      '{body: $b, comments: ($c | split("\n") | map(select(. != "")) | map({body: .}))}' | out;;
+  "label create") grep -qxF "$3" "$STUB/labels" 2>/dev/null && { echo "label with name \"$3\" already exists; use \`--force\` to update its color and description" >&2; exit 1; }
+    echo "$3" >> "$STUB/labels";;
+  "issue edit")
+    n=$3; shift 3
+    case $1 in
+      --add-label) grep -qxF "$2" "$STUB/labels" 2>/dev/null || { echo "'$2' not found" >&2; exit 1; }
+        echo "$2" >> "$STUB/issue/$n/labels";;
+      --add-assignee) echo "$2" >> "$STUB/issue/$n/assignees";;
+      *) echo "gh stand-in: unsupported: issue edit $*" >&2; exit 1;;
+    esac;;
   *) echo "gh stand-in: unsupported: $*" >&2; exit 1;;
 esac
 GH
@@ -112,6 +129,8 @@ no_comment() { [ ! -s "$STUB/comments/$1" ]; }
 is_draft() { [ -f "$STUB/pr/7/draft" ]; }
 ready_called() { grep -q "^gh pr ready 7$" "$STUB/calls.log"; }
 one_line() { [ "$(wc -l <<<"$out")" -eq 1 ]; }
+# last_gate_line: the failure is one gate: line, the last, after what the run did before it
+last_gate_line() { [ "$(grep -c '^gate:' <<<"$out")" = 1 ] && [[ $(tail -1 <<<"$out") == gate:* ]]; }
 
 echo "settings"
 out=$(cd "$T/wt" && GATE_INTERVAL=0 "$GATE" uptodate 7 2>&1); rc=$?
@@ -140,6 +159,59 @@ rm "$STUB/hang" "$STUB/ignore-term"; : > "$STUB/pids"
 timed 10 "$T/wt" uptodate 7
 expect "a child left holding the output does not keep the caller waiting" 0 "up to date" "in_time 10"
 kill $(cat "$STUB/pids") 2>/dev/null; rm "$STUB/child"; : > "$STUB/pids"
+
+echo "approve"
+# Issues 21-24 have bodies; gh prints a body with one newline after it, so a body that ends in a
+# newline prints two, and the fingerprint is of exactly what gh prints.
+body() { mkdir -p "$STUB/issue/$1" && printf '%s' "$2" > "$STUB/issue/$1/body"; }
+body 21 'Format the cart total'; body 22 $'Format the cart total\n'; body 23 'Format the cart total'
+body 24 'Format the cart total'
+comments() { cat "$STUB/comments/$1" 2>/dev/null; }
+labelled() { grep -qxF ready-for-agent "$STUB/issue/$1/labels" 2>/dev/null; }
+run "$T/wt" approve 21 ready-for-agent 2026-12-18 "go ahead with #21"
+expect "approve: label made and added, approval comment with the body's fingerprint" 0 "commented on issue 21" "labelled 21" \
+  '[ "$(comments 21)" = "build-issue: approved by the owner on 2026-12-18 (\"go ahead with #21\"); body 9fd4c94081c9" ]'
+run "$T/wt" approve 22 ready-for-agent 2026-12-18 "build and merge #22" merge-on-ready
+expect "approve, merge on ready, label already there: comment ends '; merge on ready'" 0 "commented on issue 22" "labelled 22" \
+  '[ "$(comments 22)" = "build-issue: approved by the owner on 2026-12-18 (\"build and merge #22\"); body 454e60ae4fbc; merge on ready" ]' \
+  '[ "$(grep -c . "$STUB/labels")" = 1 ]'
+run "$T/wt" approve 23 ready-for-agent 2026-12-18 "go" merge
+expect "approve with a fifth word other than merge-on-ready: usage" 2 "^gate: .*merge-on-ready" "no_comment 23" "! labelled 23"
+run "$T/wt" approve 23 ready-for-agent 2026-12-18
+expect "approve without the owner's words: usage" 2 "^gate: approve needs" "no_comment 23"
+run "$T/wt" approve 29 ready-for-agent 2026-12-18 "go"
+expect "approve, the body cannot be read: refused, nothing labelled or commented" 1 "^gate: could not read issue 29's body" one_line "no_comment 29"
+failgh "issue edit" 0
+run "$T/wt" approve 23 ready-for-agent 2026-12-18 "go"
+expect "approve, the label cannot be added: refused, no comment" 1 "^gate: could not add the label ready-for-agent to issue 23: HTTP 502" "no_comment 23"
+nofail
+
+echo "approval"
+run "$T/wt" approval 21;  expect "approval: the body is as approved" 0 "approval holds: issue 21's body is as approved \(body 9fd4c94081c9\)$"
+run "$T/wt" approval 22;  expect "approval: as approved, merge on ready" 0 "approval holds: .*body 454e60ae4fbc.*; merge on ready"
+run "$T/wt" approval 23;  expect "approval: no approval comment: refused" 1 "^gate: issue 23 has no approval comment" one_line
+printf '%s\n' 'build-issue: approved by the owner on 2026-12-01 ("go"); body 9fd4c94081c9' \
+  'build-issue: approved by the owner on 2026-12-02 ("go; body 9fd4c94081c9"); body dd8a947c1e10; merge on ready' > "$STUB/comments/24"
+run "$T/wt" approval 24
+expect "approval: the latest approval decides, by the fingerprint at its end" 1 "^gate: issue 24's body changed since its approval \(approved body dd8a947c1e10, now 9fd4c94081c9\)" one_line
+printf '%s\n' 'build-issue: approved by the owner on 2026-12-03 ("go"); body 9fd4c94081c9' >> "$STUB/comments/24"
+run "$T/wt" approval 24;  expect "approval: a later approval of the body as it is now holds" 0 "approval holds" '! grep -q "merge on ready" <<<"$out"'
+body 21 'Format the cart total, in euros'
+run "$T/wt" approval 21
+expect "approval: the body edited since: refused, both fingerprints named" 1 "^gate: issue 21's body changed since its approval \(approved body 9fd4c94081c9, now dd8a947c1e10\)" one_line
+body 21 'Format the cart total'
+failgh "issue view" 0
+run "$T/wt" approval 21;  expect "approval: gh fails: refused, not judged" 1 "^gate: could not read issue 21" one_line
+nofail
+
+echo "claim"
+run "$T/wt" claim 21 feat/x /w/wt
+expect "claim: assigned to me, building comment" 0 "commented on issue 21" '[ "$(cat "$STUB/issue/21/assignees")" = @me ]' \
+  '[ "$(comments 21 | tail -1)" = "build-issue: building on feat/x in /w/wt" ]'
+failgh "issue edit" 0
+run "$T/wt" claim 23 feat/x /w/wt;  expect "claim: the assignment fails: refused, no comment" 1 "^gate: could not assign issue 23: HTTP 502" "no_comment 23"
+nofail
+run "$T/wt" claim 23 feat/x;        expect "claim without a worktree: usage" 2 "^gate: claim needs" "no_comment 23"
 
 echo "uptodate"
 run "$T/wt" uptodate 7;               expect "main not moved: up to date" 0 "up to date"
@@ -199,6 +271,20 @@ status BLOCKED
 run "$T/wt" ready 7 6 "$H" "log x";   expect "already ready, then not CLEAN: back to draft too" 1 "^gate: .*MERGEABLE BLOCKED.*back to draft" "no_comment 6" is_draft
 rm "$STUB/pr/7/draft"; status CLEAN
 
+echo "started"
+gitdir="$(cd "$T/repo" && pwd -P)/.git/worktrees/wt"
+log="$gitdir/relay/check-${H:0:7}.log"
+run "$T/wt" started 25 check
+expect "started, a command: its log's directory made, comment names the head and the log, log printed last" 0 "commented on issue 25" \
+  '[ "$(comments 25)" = "build-issue: check on $H; output $log" ]' '[ "$(tail -1 <<<"$out")" = "$log" ]' 'test -d "$gitdir/relay"'
+run "$T/wt" started 25 review-round-1 "the findings comment on PR #7 for that head (Reviewed at $H)"
+expect "started, a review round: comment names where its findings go" 0 "commented on issue 25" \
+  '[ "$(comments 25 | tail -1)" = "build-issue: review-round-1 on $H; output the findings comment on PR #7 for that head (Reviewed at $H)" ]'
+run "$T/wt" started 26 "extra tests"
+expect "started, a command whose name cannot be a log file name: usage" 2 "^gate: .*log file name" "no_comment 26"
+run "$T" started 26 check
+expect "started outside a git worktree: refused" 1 "^gate: .*git" one_line "no_comment 26"
+
 echo "merge"
 main_before=$(git --git-dir="$STUB/origin.git" rev-parse main)
 main_unmoved() { [ "$(git --git-dir="$STUB/origin.git" rev-parse main)" = "$main_before" ]; }
@@ -217,6 +303,7 @@ touch "$STUB/move-on-merge"
 run "$T/wt" merge 7 "$H";             expect "GitHub refuses the pinned merge: refused, its reason on one line" 1 "^gate: GitHub refused to merge PR 7 .*Head branch was modified" main_unmoved one_line
 rm "$STUB/move-on-merge"; set_head7 "$H"
 run "$T/wt" merged 7;                 expect "merged, on an open PR: refused" 1 "^gate: .*OPEN"
+run "$T/wt" merged 7 27;              expect "merged with an issue, on an open PR: refused, no record" 1 "^gate: .*OPEN" "no_comment 27"
 touch "$STUB/off-main"
 run "$T/wt" merge 7 "$H";             expect "merge commit not on main: refused" 1 "^gate: .*not on origin/main" main_unmoved
 rm "$STUB/pr/7/merged"
@@ -231,9 +318,81 @@ run "$T/wt" merge 7 "$H"
 on_main() { [ "$(tail -1 <<<"$out")" = "$(git --git-dir="$STUB/origin.git" rev-parse main)" ]; }
 expect "merge: pinned squash merge, on main, sha printed last" 0 "merged as" on_main
 grep -q -- "--match-head-commit $H" "$STUB/calls.log" && echo "✓ merge pinned to the ready commit" || { echo "✗ merge not pinned"; failed=1; }
-run "$T/wt" merged 7;                 expect "merged: confirms the owner's or an earlier merge" 0 "merged as" on_main
+run "$T/wt" merged 7;                 expect "merged: confirms the owner's or an earlier merge" 0 "merged as" on_main "no_comment 27"
+M7=$(git --git-dir="$STUB/origin.git" rev-parse main)
+run "$T/wt" merged 7 27
+expect "merged with an issue: records the merge on it, sha still printed last" 0 "commented on issue 27" on_main \
+  '[ "$(comments 27)" = "build-issue: merged in PR #7 as $M7" ]'
+failgh "issue comment" 0
+run "$T/wt" merged 7 28;              expect "merged with an issue, the comment fails: refused" 1 "^gate: commenting on issue 28 failed: HTTP 502" last_gate_line
+nofail
 run "$T/wt" merge 7 "$H";             expect "merge, on a merged PR: refused at once, pointing to merged" 1 "^gate: PR 7 is already merged.*gate.sh merged 7" "! merge_called"
 run "$T/wt" ready 7 5 "$H" x;         expect "ready, on a merged PR: refused at once" 1 "^gate: PR 7 is already merged" "no_comment 5"
+
+echo "landed"
+# PR 7 landed as M7; PRs 8 and 9 land after it as A then B; PR 10 merged onto a side branch;
+# PR 11 is open.
+main_commit b.txt a; A=$(git --git-dir="$STUB/origin.git" rev-parse main)
+main_commit b.txt b; B=$(git --git-dir="$STUB/origin.git" rev-parse main)
+S=$(git --git-dir="$STUB/origin.git" commit-tree "$A^{tree}" -p "$A" -m side)
+git --git-dir="$STUB/origin.git" update-ref refs/heads/side "$S"
+mkdir -p "$STUB/pr/8" "$STUB/pr/9" "$STUB/pr/10"
+echo "$A" > "$STUB/pr/8/merged"; echo "$B" > "$STUB/pr/9/merged"; echo "$S" > "$STUB/pr/10/merged"
+G="group from $A through $B, in order: PR #8 (issue #18) $A, PR #9 (issue #19) $B"
+run "$T/repo" landed 9:19 8:18 10:20
+expect "landed: merged and on main, in landing order; a merge off main leaves; last commit printed last" 0 "^group: " \
+  '[ "$(grep ^landed <<<"$out")" = "landed: PR #8 (issue #18) as $A"$'"'"'\n'"'"'"landed: PR #9 (issue #19) as $B" ]' \
+  'grep -qxF "group: $G" <<<"$out"' 'grep -q "^left the group: PR #10 (issue #20): MERGED as $S, not on origin/main$" <<<"$out"' \
+  '[ "$(tail -1 <<<"$out")" = "$B" ]'
+run "$T/repo" landed 10:20 11:21
+expect "landed: nothing landed: refused" 1 "^gate: no PR in the group landed on origin/main; nothing to record" 'grep -q "^left the group: PR #11 (issue #21): OPEN" <<<"$out"'
+run "$T/repo" landed 7:17 8:18 9:19 11:21; expect "landed: more than three: usage" 2 "^gate: a group is at most three"
+run "$T/repo" landed 8;                    expect "landed: a PR without its issue: usage" 2 "^gate: .*<P>:<N>"
+
+echo "record"
+last() { comments "$1" | tail -1; }
+run "$T/repo" record green "$B" /r/b.json /r/b.log 9:19 8:18 10:20
+expect "record green on a group: each issue in merge order, the group spelled out, none on the PR that left" 0 "commented on issue 19" "no_comment 20" \
+  '[ "$(last 18)" = "build-issue: merged in PR #8 as $A; main at $B checks ok (record /r/b.json, log /r/b.log); $G; $A is this issue'"'"'s merge" ]' \
+  '[ "$(last 19)" = "build-issue: merged in PR #9 as $B; main at $B checks ok (record /r/b.json, log /r/b.log); $G; $B is this issue'"'"'s merge" ]' \
+  '[ "$(grep "issue comment" "$STUB/calls.log" | cut -d" " -f4 | paste -sd" " -)" = "18 19" ]'
+run "$T/repo" record green "$M7" /r/7.json /r/7.log 7:30
+expect "record green, a group of one: no group" 0 "commented on issue 30" \
+  '[ "$(last 30)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks ok (record /r/7.json, log /r/7.log)" ]'
+run "$T/repo" record already-checked "$M7" /r/7.json /r/7.log "$M7" 7:31
+expect "record already-checked, its own record" 0 "commented on issue 31" \
+  '[ "$(last 31)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks ok (record /r/7.json, log /r/7.log), tree already checked" ]'
+run "$T/repo" record already-checked "$M7" /r/h.json /r/h.log "$H" 7:32
+expect "record already-checked, another commit's record" 0 "commented on issue 32" \
+  '[ "$(last 32)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks ok (record /r/h.json, log /r/h.log), tree already checked (same tree as $H)" ]'
+run "$T/repo" record red "$M7" "cart test fails" /r/7.log "$M7" 7:33
+expect "record red at the first red" 0 "commented on issue 33" \
+  '[ "$(last 33)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks fails at $M7 — cart test fails (log /r/7.log)" ]'
+run "$T/repo" record red "$M7" "cart test fails" /r/7.log - 7:34
+expect "record red, no first red named" 0 "commented on issue 34" \
+  '[ "$(last 34)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks fails — cart test fails (log /r/7.log)" ]'
+run "$T/repo" record superseding "$M7" "$B" /r/b.json /r/b.log "$M7" 7:35
+expect "record superseding" 0 "commented on issue 35" \
+  '[ "$(last 35)" = "build-issue: merged in PR #7 as $M7; main at $B checks ok (record /r/b.json, log /r/b.log), superseding the red at $M7" ]'
+run "$T/repo" record superseding "$B" "$M7" /r/7.json /r/7.log "$B" 9:36
+expect "record superseding, the green commit does not contain the red: refused" 1 "^gate: .*does not contain the red" last_gate_line "no_comment 36"
+run "$T/repo" record not-run "$M7" "the queue's wait ran out" 7:37
+expect "record not-run" 0 "commented on issue 37" \
+  '[ "$(last 37)" = "build-issue: merged in PR #7 as $M7; main check at $M7 not run (the queue'"'"'s wait ran out); group unchecked" ]'
+run "$T/repo" record docs-only "$M7" 7:38
+expect "record docs-only" 0 "commented on issue 38" \
+  '[ "$(last 38)" = "build-issue: merged in PR #7 as $M7; docs-only group at $M7, no main check" ]'
+run "$T/repo" record green "$B" /r/b.json /r/b.log 8:39
+expect "record, the group's last landed merge is not the checked commit: refused" 1 "^gate: the group's last landed merge is $A, not $B" last_gate_line "no_comment 39"
+run "$T/repo" record green "$B" /r/b.json /r/b.log 10:40 11:41
+expect "record, nothing landed: refused, nothing recorded" 1 "^gate: no PR in the group landed" "no_comment 40" "no_comment 41"
+run "$T/repo" record blue "$B" 9:42;         expect "record, an unknown form: usage" 2 "^gate: .*form" "no_comment 42"
+run "$T/repo" record green "$B" /r/b.json 9:42; expect "record green missing the log: usage" 2 "^gate: " "no_comment 42"
+run "$T/repo" record green "${B:0:12}" /r/b.json /r/b.log 9:42; expect "record, a short sha: usage" 2 "^gate: .*full 40" "no_comment 42"
+failgh "issue comment" 1
+run "$T/repo" record green "$B" /r/b.json /r/b.log 8:43 9:44
+expect "record, a comment fails part way: refused, naming what was posted" 1 "^gate: commenting on issue 44 failed: HTTP 502.*; already recorded on issue 43$" last_gate_line "no_comment 44"
+nofail
 
 echo "cleanup"
 touch "$T/wt/leftover"

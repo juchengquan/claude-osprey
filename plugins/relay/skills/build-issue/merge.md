@@ -8,8 +8,8 @@ evidence). Nothing else is merged on it.
 
 Reached from SKILL.md section 5, item 6, when the issue's latest approval comment ends
 `merge on ready`: that is the owner's "merge" given in advance. It holds only when the approval's
-fingerprint matches the body now, and the PR merges at the gate's end, without waiting, only if all
-of these hold:
+fingerprint matches the body now (`<skill dir>/gate.sh approval N` exits 0), and the PR merges at
+the gate's end, without waiting, only if all of these hold:
 - it ended the gate light, and was reviewed (a trivial PR that skipped review waits for "merge");
 - every gate item has its evidence;
 - the report has nothing under **Decisions to confirm** and no **Look at yourself**;

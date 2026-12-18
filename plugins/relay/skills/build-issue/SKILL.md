@@ -45,17 +45,11 @@ The issue is the record of the build; no other state is kept. Before any work, r
 `gh issue view N --comments`.
 
 **Approval.** The owner's word to build it, in this conversation, approves the issue as it reads
-now. Record it, unless the `file-issue` skill just did:
-
-```sh
-fp=$(gh issue view N --json body -q .body | shasum -a 256 | cut -c1-12)
-gh label create <approval label> 2>/dev/null     # adding a missing label fails; this one fails harmlessly when it exists
-gh issue edit N --add-label <approval label>     # the *approval label* setting, default ready-for-agent
-gh issue comment N --body "build-issue: approved by the owner on <date> (\"<their words>\"); body $fp"
-```
-
-When the owner's word approves the merge too ("build and merge #N"), the comment ends
-`; merge on ready`: the owner's "merge" given in advance, for this body only; it never covers a
+now. Record it, unless the `file-issue` skill just did, with
+`<skill dir>/gate.sh approve N <approval label> <date> "<their words>"` (the *approval label*
+setting, default ready-for-agent): it labels the issue and comments the approval, quoting the owner,
+with the body's fingerprint. When the owner's word approves the merge too ("build and merge #N"),
+add `merge-on-ready`: the owner's "merge" given in advance, for this body only; it never covers a
 deploy. After approval the body is never edited: decisions taken later go on the issue as comments,
 and an edited body needs approving again.
 
@@ -69,19 +63,18 @@ says it stopped, was readied or merged.
   what the comment says and stop; when the owner has said to take it over, follow
   [resume.md](resume.md) **Taking over**.
 
-Otherwise claim it: `gh issue edit N --add-assignee @me`, and a comment
-`build-issue: building on <branch> in <worktree>`. Comment again, one line beginning `build-issue:`,
-at each change of stage: stopped (and what it needs), ready (with the PR and its head commit),
-failed, merged.
+Otherwise claim it: `<skill dir>/gate.sh claim N <branch> <worktree>` assigns it to you and comments
+that it is building there. Comment again, one line beginning `build-issue:`, at each change of
+stage: stopped (and what it needs), ready (with the PR and its head commit), failed, merged.
 
-**Long runs.** Before each long run starts (a *check* run, a review round), comment
-`build-issue: <run> on <head sha>; output <where>`. For a command, `<where>` is a log under the
-worktree's git directory, which outlives the session and is never committed:
-`$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, its directory made first
-(`mkdir -p`), written as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last
-`exit` line is unfinished. A builder resumed for the final check is told that path. For a review
-round, `<where>` is the PR's findings comment for that head (`Reviewed at <sha>`, section 5); none
-yet means unfinished.
+**Long runs.** Before each long run starts (a *check* run, a review round), run
+`<skill dir>/gate.sh started N <run> [<where>]` from the worktree: it comments the run, the head and
+where its output goes. For a command, leave out `<where>`: `<run>` is one word (`check`), and it
+prints the log to write, under the worktree's git directory, which outlives the session and is never
+committed. Write it as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last `exit`
+line is unfinished. A builder resumed for the final check is told that path. For a review round,
+`<where>` is the PR's findings comment for that head (`Reviewed at <sha>`, section 5); none yet
+means unfinished.
 
 ## 2. Who builds it
 
