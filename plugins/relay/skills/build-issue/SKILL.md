@@ -25,7 +25,7 @@ loaded from.
 | "where is #N?", "what's in flight?" | [status.md](status.md) |
 
 In everything the owner reads, name an issue or PR by its title and number ("#23 Format the cart
-total").
+total"), never by a bare number.
 
 ## 0. Before anything
 
@@ -34,10 +34,10 @@ CLI installed as `gh-cli`. If neither runs, or it is not signed in, tell the own
 
 **The project's settings.** Read the `## Building issues` section of the project's `CLAUDE.md`, or
 of `AGENTS.md` where `CLAUDE.md` has none. If both have one, follow `CLAUDE.md` and tell the owner
-they differ. The section supplies every value this skill names as a *setting*; the owner writes it,
-and this skill only reads it. When the section is missing, or a setting this work needs is missing
-or unclear, read [settings.md](settings.md) and draft the section for the owner as it says; build
-nothing until they answer.
+they differ. The section supplies every value this skill names as a *setting*. The settings are the
+owner's to write; leave the files that hold them untouched. When the section is missing, or a
+setting this work needs is missing or unclear, read [settings.md](settings.md) and draft the section
+for the owner as it says; build nothing until they answer.
 
 ## 1. Approval and claim
 
@@ -74,10 +74,14 @@ Otherwise claim it: `gh issue edit N --add-assignee @me`, and a comment
 at each change of stage: stopped (and what it needs), ready (with the PR and its head commit),
 failed, merged.
 
-**Long runs.** Before each *check* run and each review round starts, comment
-`build-issue: <run> on <head sha>; output <where>`. For a review round, `<where>` is the PR's
-findings comment for that head (`Reviewed at <sha>`, section 5); none yet means unfinished. For a
-command, it is a log written as [resume.md](resume.md) **Run output** says.
+**Long runs.** Before each long run starts (a *check* run, a review round), comment
+`build-issue: <run> on <head sha>; output <where>`. For a command, `<where>` is a log under the
+worktree's git directory, which outlives the session and is never committed:
+`$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, its directory made first
+(`mkdir -p`), written as `{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last
+`exit` line is unfinished. A builder resumed for the final check is told that path. For a review
+round, `<where>` is the PR's findings comment for that head (`Reviewed at <sha>`, section 5); none
+yet means unfinished.
 
 ## 2. Who builds it
 
@@ -100,8 +104,9 @@ and says so.
 the *must change together* setting pairs with it), stop and hand it to an agent, telling the owner
 what was found.
 
-**Before building an issue with open forks, one that needs what the hard rules do not allow, or one
-too big for one PR**, read [phases.md](phases.md): it is built in two phases, or split.
+**Before building an issue with open forks** (its text says "to decide", or investigation could
+change the plan), **one that needs what the hard rules do not allow, or one too big for one PR**,
+read [phases.md](phases.md): it is built in two phases, or split.
 
 **Parallel builds.** Two issues can run in parallel when they touch different files: before starting
 a second builder, compare the files each will touch, and the files of every open PR
@@ -203,6 +208,8 @@ When this session builds, it follows brief.md itself.
    - **Every changed file is Markdown (`.md`):** read [docs-only.md](docs-only.md); such a PR may
      need no run.
 
+   When the default branch moves during this run or after it, item 2 decides whether the head is
+   rebased and re-checked; when it is not, the green run on this head is the evidence for the merge.
    Carry what you saw into the ready comment (item 5).
 4. **CI.** When `gh pr checks N` lists checks, wait on `gh pr checks N --watch` for at most the
    *CI wait* setting (default 30 minutes). A failing check is a failed check (section 6); "no checks
@@ -210,11 +217,14 @@ When this session builds, it follows brief.md itself.
 5. **Ready.** `<skill dir>/gate.sh ready P N <head commit> "<where>"` marks the PR ready only at the
    checked commit and only once it reads `MERGEABLE` and `CLEAN` (else it goes back to draft), and
    comments on the issue that it is ready at that commit: the merge is pinned to it. `<where>` names
-   item 3's evidence: a log or record path, or `run by this session`.
+   item 3's evidence: a log or record path, `run by this session`, or `docs-only` for a PR
+   [docs-only.md](docs-only.md) exempts.
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
-   - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`)
+   - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
+     when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
+     the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
    - **Decisions to confirm**: what the builder chose that the issue did not say. The owner answers
      these before "merge"; an answer that changes one sends the PR back to be rebuilt and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a

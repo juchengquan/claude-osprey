@@ -19,6 +19,3 @@ Neither sees the other's report.
 duplicates (where the two mark one finding differently, it is must fix), posts the confirmed
 findings on the PR as one round, and handles them as every round does. Both reports together count
 as one round for the two-round cap.
-
-**The report.** Under **Size**, add `Review: two reviewers in parallel (light/full, round N)`, N
-being the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers).

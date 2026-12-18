@@ -27,8 +27,8 @@ Rebase it if a conflict is the cause.
 
 **Clean up.** Comment `build-issue: merged in <PR> as <merge commit>` on the issue, and from the
 main repository run `<skill dir>/gate.sh cleanup <worktree> <branch>`: it removes the worktree, the
-local branch and the remote branch, and prints the local branch's old tip, which the rebase of any
-PR stacked on it needs (section 3).
+local branch and the remote branch, says which were already gone, and prints the local branch's
+old tip, which the rebase of any PR stacked on it needs (section 3).
 
 **Groups.** The default branch is checked once per group of merges. A *group* is at most three of
 the PRs one instruction from the owner names ("merge #A and #B", "merge all"), or the PRs one
@@ -78,9 +78,9 @@ the head.
 not a culprit; the project's re-run after a failure at load 10 or more is this same single re-run.
 If it runs red again, stop merging and walk the default branch forward from the pre-group head
 through the checked commit, re-checking every commit that landed, whoever merged it (docs-only
-commits skipped). Check the pre-group head too: red there means the failure predates the group;
-unchecked there is reported as unknown, not as a group failure. A re-check that fails is itself
-re-run once before it counts red; one that did not run stops the walk: the red record stands,
+commits skipped, [docs-only.md](docs-only.md)). Check the pre-group head too: red there means the
+failure predates the group; unchecked there is reported as unknown, not as a group failure. A
+re-check that fails is itself re-run once before it counts red; one that did not run stops the walk: the red record stands,
 without `at <first red>`, and the stopped re-check is reported as not run. The first red commit is
 the first red on main: it may be one of the group's merges, a commit someone else landed in
 between, or the second of a pair that each pass alone. Never call one PR the culprit when two
