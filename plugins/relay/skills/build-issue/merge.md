@@ -1,36 +1,44 @@
-# "Merge #N"
+# Merging
 
 The owner's "merge" covers the PR as it was reported ready: the commit in the latest
 `build-issue: ready in <PR> at <commit>` comment on its issue (which also names the check's
-evidence). Nothing else is merged on it. A `merge on ready` in the issue's approval is that word
-given in advance, under SKILL.md section 5, item 6.
+evidence). Nothing else is merged on it.
+
+## Merge on ready
+
+Reached from SKILL.md section 5, item 6, when the issue's latest approval comment ends
+`merge on ready`: that is the owner's "merge" given in advance. It holds only when the approval's
+fingerprint matches the body now, and the PR merges at the gate's end, without waiting, only if all
+of these hold:
+- it ended the gate light, and was reviewed (a trivial PR that skipped review waits for "merge");
+- every gate item has its evidence;
+- the report has nothing under **Decisions to confirm** and no **Look at yourself**;
+- its head is still the ready comment's commit.
+
+Then check and merge it as sections 1 and 2 do, follow [after-merge.md](after-merge.md) with that
+merge as a group of its own, and send the report closing with the line
+`Merged on your word with the approval ("<their words>") as <merge commit>` in place of "merges
+when you say merge". Otherwise it waits for "merge" as usual, and the report says which condition
+failed. No deploy follows either way.
 
 ## 1. Before merging
 
 All of these hold, or nothing is merged and the owner hears which one failed:
-- the owner said "merge" for this PR in this conversation, or its issue's approval says
-  `merge on ready` and the PR meets every condition of SKILL.md section 5, item 6 (a trivial PR
-  that skipped review never does);
+- the owner said "merge" for this PR in this conversation, or it merges on ready (above);
 - the report's **Decisions to confirm** are answered, or it had none;
 - the PR's head is the ready commit, it is not a draft, and it reads `MERGEABLE` and `CLEAN`
   (`gate.sh merge`, below, checks these before merging);
 - where the PR has CI, `gh pr checks P` passes.
 
 A head that moved since the ready report means the PR changed after it was checked: it goes back
-through the gate and is reported ready again, and the owner says "merge" again.
+through the gate and is reported ready again, and the owner says "merge" again. The default branch
+moving is not, by itself, a reason to re-check: the head is the same, and the PR is rebased and
+re-checked only under the gate's item 2 (SKILL.md section 5).
 
-The default branch moving since the ready report is not, by itself, a reason to re-check before
-merging: the head is the same. The PR is rebased and re-checked only under the gate's rule
-(SKILL.md section 5, step 2): GitHub reports a conflict, or the default branch's new commits touch
-a file the PR touches or a shared test seam. The group check on the default branch
-([after-merge.md](after-merge.md) section 2) catches two PRs that clash only together.
-
-With several PRs named by one owner instruction, merge them back to back in groups of at most
-three rather than holding each for another check: every merge moves the default branch, and
-re-checking each PR for that alone is what makes a queue of small PRs crawl. A longer list splits
-into consecutive threes by the order they land; an early merge only confirms, records and cleans
-up, and each group's check runs after its last landed merge ([after-merge.md](after-merge.md)
-section 2). A later group may merge while an earlier group's check waits.
+With several PRs named by one owner instruction, merge them back to back in the groups
+[after-merge.md](after-merge.md) section 2 defines, rather than holding each for another check:
+every merge moves the default branch, and re-checking each PR for that alone is what makes a queue
+of small PRs crawl.
 
 ## 2. Merge
 
@@ -38,18 +46,11 @@ section 2). A later group may merge while an earlier group's check waits.
 <skill dir>/gate.sh merge P <ready commit>
 ```
 
-It squash-merges pinned with `--match-head-commit`, so GitHub refuses the merge if the branch moved
-in the meantime, then confirms the merge commit is on the default branch and prints it last.
-Branches are deleted by the clean-up, not here: the worktree still has the branch checked out.
+It squash-merges pinned to the ready commit (GitHub refuses if the branch moved), confirms the merge
+commit is on the default branch, and prints it last. The branch stays for the clean-up to delete:
+the worktree still has it checked out.
 
 ## 3. After
 
-Follow [after-merge.md](after-merge.md): record the merge on the issue (`gate.sh merge` has
-confirmed it), clean up, and rebase the PRs stacked on it.
-
-A stacked PR merges on the same word only when the owner said so for it too ("merge the stack"),
-and only when its rebase had no conflicts and its gate passed again with nothing found, nits included; its new head
-becomes its ready commit. Otherwise report it ready again and wait.
-
-No deploy follows a merge unless the owner asks, and no deploy runs until the head it leaves in
-place has passed *check* ([deploy.md](deploy.md)).
+Follow [after-merge.md](after-merge.md): record the merge on the issue, clean up, check the default
+branch, and rebase the PRs stacked on it.
