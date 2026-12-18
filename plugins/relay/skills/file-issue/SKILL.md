@@ -25,8 +25,11 @@ may already cover it (`gh issue list --search "<words>"`). Finding the facts is 
 is asked only for decisions. A long investigation can go to a subagent.
 
 Then put the open questions to the owner a round at a time, each with your recommended answer (the
-`grilling` skill, where installed, is the discipline). Done when every behaviour the change
-introduces is decided, and what is left is a fork the owner chose to leave open.
+`grilling` skill, where installed, is the discipline). Before asking for approval, list what a
+builder could reasonably build two ways: each is a question for the owner, with your
+recommendation, when a user or the data would see the difference; otherwise it is an engineering
+choice, left to the builder, and you note why. Done when every behaviour the change introduces is
+decided, and what is left is a fork the owner chose to leave open.
 
 An issue too big for one PR (more than one session's work, or several independent changes) is not
 filed as one: propose splitting it into tickets with the `to-tickets` skill, where installed, or as
@@ -38,7 +41,8 @@ Use the *issue template* setting where the project has one; otherwise
 [template.md](template.md). The plain part is for the owner: what they will see, in their words.
 The technical part is for the builder: behaviour, the interfaces involved, where it lives, and
 acceptance criteria each checkable by a test or a command, naming the test or command that proves
-it. Use the glossary's terms.
+it. Its **Decisions** list each answer from section 1, and each two-way choice left to the builder
+with why. Use the glossary's terms.
 
 File it with `gh issue create --title "<title>" --body-file -`, ending the body with the
 *sign-off* setting's lines. No bare `@name` anywhere on GitHub.
@@ -57,6 +61,9 @@ gh label create <approval label> 2>/dev/null
 gh issue edit N --add-label <approval label>
 gh issue comment N --body "build-issue: approved by the owner on <date> (\"<their words>\"); body $fp"
 ```
+
+When the owner approves the merge too ("approved, merge when ready", "build and merge it"), the
+comment ends `; merge on ready` (the `build-issue` skill, section 1).
 
 The *approval label* setting names the label (default `ready-for-agent`). Adding a label the
 repository lacks fails, so create it first: `gh label create <approval label>` (it fails harmlessly

@@ -20,7 +20,9 @@ Paths may move; the interfaces are the contract.>
 
 ## Decisions
 
-- <each decision taken while writing this, with the owner's answer>
+- <each behaviour a builder could have built two ways, with the owner's answer>
+- <each two-way choice left to the builder as an engineering choice, and why no one would see the
+  difference>
 
 ## To decide
 

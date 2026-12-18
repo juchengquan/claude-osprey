@@ -1,15 +1,15 @@
 ---
 name: build-issue
-description: "Build an approved GitHub issue into a merge-ready PR, and merge it on the owner's word — who builds it (this session or a background agent), its worktree, the builder's brief, review (up to two rounds, two reviewers on large full builds), the gate before ready, the merge, clean-up, deploy on request. Use when the owner tells you to build an issue or to act on a PR built this way: \"approved\" / \"go ahead with #N\", \"run #N\" / \"build #N\", \"run #A and #B in parallel\", \"merge #N\", \"#N merged\", \"rebase the stack\", \"deploy and check\", or asks where builds stand (\"where is #N?\", \"what's in flight?\"). Questions about an issue itself (triage, \"is it clear?\", \"look at #N\") are answered without it."
+description: "Build an approved GitHub issue into a merge-ready PR, and merge it on the owner's word, given then or with the approval — who builds it (this session or a background agent), its worktree, the builder's brief, review, the gate before ready, the merge, clean-up, deploy on request. Use when the owner tells you to build an issue or to act on a PR built this way: \"approved\" / \"go ahead with #N\", \"run #N\" / \"build #N\", \"build and merge #N\", \"run #A and #B in parallel\", \"merge #N\", \"#N merged\", \"rebase the stack\", \"deploy and check\", or asks where builds stand (\"where is #N?\", \"what's in flight?\"). Questions about an issue itself (triage, \"is it clear?\", \"look at #N\") are answered without it."
 ---
 
 # Build an issue
 
 The owner approves an issue; it comes back as a PR that is ready to merge as it stands, and it is
 merged when the owner says so. Three things are the owner's alone: approving what is built, saying
-"merge", and every deploy. This session is the orchestrator: it hands the work to builders and a
-reviewer, checks what comes back, reports, and merges on the owner's word. Builders and reviewers
-never merge. Everything here serves one promise: what reaches the owner as "ready" has passed the
+"merge" (after the ready report, or with the approval), and every deploy. This session is the
+orchestrator: it hands the work to builders and a reviewer, checks what comes back, reports, and
+merges on the owner's word. Builders and reviewers never merge. Everything here serves one promise: what reaches the owner as "ready" has passed the
 whole gate, review included, on exactly the head commit that will merge.
 
 The files beside this one are part of the skill; `<skill dir>` below is the directory this file was
@@ -18,6 +18,7 @@ loaded from.
 | The owner says | Do |
 | :- | :- |
 | "approved", "go ahead with #N", "run #N", "build #N", "run #A and #B in parallel" | Sections 0–6 below |
+| "build and merge #N", "run #N and merge when ready" | Sections 0–6, approving the merge too (section 1); it merges at the gate's end only as section 5, item 6 allows |
 | "merge #N", "merge it" | Section 0, then [merge.md](merge.md) |
 | "#N merged" (the owner merged it), "rebase the stack", "check the merge conflicts" | Section 0, then [after-merge.md](after-merge.md) |
 | "deploy and check" | Section 0, then [deploy.md](deploy.md) |
@@ -54,10 +55,15 @@ gh issue edit N --add-label <approval label>     # default ready-for-agent
 gh issue comment N --body "build-issue: approved by the owner on <date> (\"<their words>\"); body $fp"
 ```
 
+When the owner's word approves the merge too ("build and merge #N"), the comment ends
+`; merge on ready`. That is the owner's "merge" given in advance, for this body only; it never
+covers a deploy.
+
 A build that starts without the owner's word in this conversation (taking over a build, or "build
-the approved ones") rests on the latest approval comment: its fingerprint must match the body's now.
-If the body changed since, or there is no approval, show the owner the issue as it reads and ask
-for approval; build nothing until they give it. After approval the body is never edited; decisions
+the approved ones") rests on the latest approval comment, its `merge on ready` included: its
+fingerprint must match the body's now. If the body changed since (which voids both), or there is no
+approval, show the owner the issue as it reads and ask for approval; build nothing until they give
+it. After approval the body is never edited; decisions
 taken later go on the issue as comments.
 
 **Claim.** A build is under way when a comment beginning `build-issue:` says so
@@ -65,13 +71,23 @@ and no later one says it stopped, was readied or merged.
 - Assigned to someone other than the owner: it is theirs. Say so, and stop.
 - Under way on the owner's claim: another session may hold it, or one may have died. Tell the owner
   what the comment says and stop, unless the owner has said to take it over; then carry on in the
-  worktree, branch and PR it names, and comment that this session took it over.
+  worktree, branch and PR it names, and comment that this session took it over. Resume from the
+  last `build-issue:` comment rather than restarting its stage: where it names a run's output
+  (below), a finished green one on the PR's current head is used, not rerun; a finished red one is a
+  failed check (section 6); an unfinished or missing one is rerun. Tell the owner which.
 
 Otherwise claim it: `gh issue edit N --add-assignee @me`, and a comment
 `build-issue: building on <branch> in <worktree>`. Comment again, one line beginning `build-issue:`,
 at each change of stage: stopped (and what it needs), ready (with the PR and its head commit),
 failed, merged. A decision the
 owner makes on open forks goes on the issue too.
+
+**Long runs.** Before each long run starts (a *check* run, a review round), comment where its
+output will be: `build-issue: <run> on <head sha>; output <where>`. For a command, `<where>` is a log under the worktree's git directory, which outlives the session and
+is never committed: `$(git rev-parse --absolute-git-dir)/relay/<run>-<short sha>.log`, written as
+`{ <command>; echo "exit $?"; } > <log> 2>&1`, so a log without a last `exit` line is unfinished.
+A builder resumed for the final check is told that path. For a review round, `<where>` is the PR's
+findings comment for that head (`Reviewed at <sha>`, section 5); none yet means unfinished.
 
 ## 2. Who builds it
 
@@ -198,17 +214,12 @@ When this session builds, it follows brief.md itself.
    since is not a reason to rebase or re-run — two PRs that each pass alone but clash together are
    caught by the *check* on the default branch after each group of merges
    ([after-merge.md](after-merge.md) section 2). Rebase onto `origin/<default branch>`, under after-merge.md section 3's rules, and
-   push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` or
-   `mergeStateStatus` anything but `MERGEABLE` and `CLEAN`), or when its new commits touch a file
-   the PR touches or a shared test seam (the project's *check* runner, its heavy-run queue, shared
-   fixtures, test helpers, config):
-
-   ```sh
-   git fetch -q origin
-   old=$(git merge-base HEAD origin/<default branch>)
-   comm -12 <(git diff --name-only $old origin/<default branch> | sort) \
-            <(git diff --name-only $old HEAD | sort)      # any file listed: rebase
-   ```
+   push with `--force-with-lease`, only when GitHub reports a conflict (`mergeable` reads
+   `CONFLICTING`, or `mergeStateStatus` reads `DIRTY`, or `BEHIND` where the base must be up to date;
+   a draft's `BLOCKED` is no conflict), or when its new commits touch a file the PR touches or a
+   shared test seam (the project's *check* runner, its heavy-run queue, shared fixtures, test
+   helpers, config). From the worktree, `<skill dir>/gate.sh uptodate P [seam ...]`, naming the
+   seams, answers it: exit 0 is no rebase; exit 1 prints why to rebase.
 
    After either rebase, item 3 confirms the check on the new head again.
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
@@ -236,12 +247,12 @@ When this session builds, it follows brief.md itself.
 4. **CI.** When `gh pr checks N` lists checks, wait on `gh pr checks N --watch` for at most the
    *CI wait* setting (default 30 minutes). A failing check is a failed check (section 6); "no checks
    reported" means there is no CI to wait for.
-5. `gh pr ready N`, then confirm `gh pr view N --json mergeable,mergeStateStatus` reads `MERGEABLE`
-   and `CLEAN` (poll while it reads `UNKNOWN`), and comment
-   `build-issue: ready in <PR> at <head commit>; check green <where>` on the issue: the merge is
-   pinned to that commit, and `<where>` names the evidence from item 3 (a log or record path, or
-   `run by this session`). A docs-only PR, which item 3 exempts from a run, says
-   `check not run (docs-only)`.
+5. `<skill dir>/gate.sh ready P N <head commit> <where>` confirms the PR's head is the commit
+   checked, marks it ready, waits until it reads `MERGEABLE` and `CLEAN` (putting it back to draft
+   when it does not), and comments `build-issue: ready in PR #P at <head commit>; check green <where>`
+   on the issue: the merge is pinned to that commit, and `<where>` names the evidence from item 3
+   (a log or record path, or `run by this session`). For a docs-only PR, which item 3 exempts from a
+   run, `<where>` is `docs-only`, and the comment says `check not run (docs-only)`.
 6. **Report** to the owner under these headings, in this order:
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
@@ -256,7 +267,16 @@ When this session builds, it follows brief.md itself.
    - **Merge order**: only when two open PRs touch the same files: which first, and why
      (`git merge-tree --write-tree --name-only origin/<a> origin/<b>`)
 
-   End by saying the PR merges when the owner says "merge".
+   End by saying the PR merges when the owner says "merge", unless it merged on ready (below).
+
+   **Merge on ready.** When the issue's latest approval comment ends `merge on ready` and its
+   fingerprint matches the body now, the PR merges without waiting if all of these hold: it ended
+   the gate light; every item above has its evidence; it has nothing under **Decisions to confirm**
+   and no **Look at yourself**; and its head is still the ready comment's commit. Merge it as
+   [merge.md](merge.md) section 2 does, follow [after-merge.md](after-merge.md), then send the
+   report with the line `Merged on your word with the approval ("<their words>") as <merge commit>`.
+   Otherwise it waits for "merge" as usual, and the report says which condition failed. No deploy
+   follows either way.
 
 The gate is done when every item above has its evidence, on the head commit that will merge.
 
