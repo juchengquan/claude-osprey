@@ -33,6 +33,7 @@ the repository root.
 | **Review tiers** | no | What makes a build light (one review round) rather than full (up to two rounds, then the owner), and what may never count as a trivial PR that skips review | Default: light is one area, about 300 lines or fewer, no hard rule, heavy area, stored data or security |
 | **Second reviewer** | no | When a full build gets two reviewers | Default in second-reviewer.md: more than 400 changed lines or more than 10 files |
 | **Max parallel builds** | no | How many builds may run at once | Default 2 |
+| **Mutation time limit** | no | How long a builder spends on one round's mutation checks | Builders (brief.md); default 20 minutes |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the reviewer when the condition holds |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
@@ -70,6 +71,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 - **Review tiers:** light is <rule>; everything else is full
 - **Second reviewer:** when <condition>
 - **Max parallel builds:** <N>
+- **Mutation time limit:** <minutes> minutes
 - **Guarded files:** `<path>` <sha256, first 16 hex>
 - **CI wait:** <minutes> minutes
 - **Approval label:** `ready-for-agent`

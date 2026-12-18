@@ -10,7 +10,8 @@ Reached from SKILL.md section 5, item 6, when the issue's latest approval commen
 `merge on ready`: that is the owner's "merge" given in advance. It holds only when the approval's
 fingerprint matches the body now (`<skill dir>/gate.sh approval N` exits 0), and the PR merges at
 the gate's end, without waiting, only if all of these hold:
-- it ended the gate light, and was reviewed (a trivial PR that skipped review waits for "merge");
+- it ended the gate light, or full where the approval ends `merge on ready, full tier too`, and it
+  was reviewed (a trivial PR that skipped review waits for "merge");
 - every gate item has its evidence;
 - the report has nothing under **Decisions to confirm** and no **Look at yourself**;
 - its head is still the ready comment's commit.

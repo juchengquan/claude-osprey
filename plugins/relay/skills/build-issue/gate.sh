@@ -21,14 +21,17 @@
 #   gate.sh cleanup <worktree> <branch>
 #                                   from outside the worktree: remove it, the local branch and
 #                                   the remote branch, saying which were already gone
-#   gate.sh approve N <label> <date> <owner's words> [merge-on-ready]
+#   gate.sh approve N <label> <date> <owner's words> [merge-on-ready | merge-on-ready-full-tier]
 #                                   record the owner's approval of issue N's body as it reads now:
 #                                   make <label> where it is missing, add it, and comment
 #                                   "build-issue: approved by the owner on <date> ("<words>"); body <fp>",
-#                                   ending "; merge on ready" with merge-on-ready. <fp> is the first
-#                                   12 hex digits of the sha256 of the body exactly as gh prints it
+#                                   ending "; merge on ready" with merge-on-ready, or
+#                                   "; merge on ready, full tier too" with merge-on-ready-full-tier.
+#                                   <fp> is the first 12 hex digits of the sha256 of the body
+#                                   exactly as gh prints it
 #   gate.sh approval N              does issue N's latest approval comment hold: is its <fp> the
-#                                   body's now? Says whether it ends "; merge on ready"
+#                                   body's now? Says whether it ends "; merge on ready" (", full
+#                                   tier too")
 #   gate.sh claim N <branch> <worktree>
 #                                   assign issue N to @me; comment
 #                                   "build-issue: building on <branch> in <worktree>"
@@ -272,11 +275,14 @@ merged)
   echo "$m"
   ;;
 approve)
-  [ $# -eq 4 ] || [ $# -eq 5 ] || usage "approve needs N <label> <date> <owner's words> [merge-on-ready]"
+  [ $# -eq 4 ] || [ $# -eq 5 ] || usage "approve needs N <label> <date> <owner's words> [merge-on-ready | merge-on-ready-full-tier]"
   N=$1 L=$2 D=$3 W=$4 mor=
   if [ $# -eq 5 ]; then
-    [ "$5" = merge-on-ready ] || usage "approve's last word is merge-on-ready or nothing, not '$5'"
-    mor="; merge on ready"
+    case $5 in
+      merge-on-ready) mor="; merge on ready";;
+      merge-on-ready-full-tier) mor="; merge on ready, full tier too";;
+      *) usage "approve's last word is merge-on-ready, merge-on-ready-full-tier or nothing, not '$5'";;
+    esac
   fi
   fingerprint "$N"
   # making a label that exists fails, harmlessly; adding a missing one is what fails
@@ -292,12 +298,12 @@ approval)
         -q '[.comments[].body | select(startswith("build-issue: approved"))] | last // ""') ||
     die "could not read issue $N's comments: $(why)"
   [ -n "$a" ] || die "issue $N has no approval comment; ask the owner to approve it as it reads now"
-  re='; body ([0-9a-f]{12})(; merge on ready)?[[:space:]]*$'
+  re='; body ([0-9a-f]{12})(; merge on ready(, full tier too)?)?[[:space:]]*$'
   [[ $a =~ $re ]] || die "issue $N's latest approval comment names no body fingerprint; ask the owner to approve it as it reads now"
   afp=${BASH_REMATCH[1]} mor=${BASH_REMATCH[2]}
   fingerprint "$N"
   [ "$afp" = "$fp" ] ||
-    die "issue $N's body changed since its approval (approved body $afp, now $fp), which voids it${mor:+ and its merge on ready}; ask the owner to approve it as it reads now"
+    die "issue $N's body changed since its approval (approved body $afp, now $fp), which voids it${mor:+ and its${mor#;}}; ask the owner to approve it as it reads now"
   echo "approval holds: issue $N's body is as approved (body $fp)$mor"
   ;;
 claim)

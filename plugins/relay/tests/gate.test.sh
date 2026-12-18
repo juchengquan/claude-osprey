@@ -165,7 +165,7 @@ echo "approve"
 # newline prints two, and the fingerprint is of exactly what gh prints.
 body() { mkdir -p "$STUB/issue/$1" && printf '%s' "$2" > "$STUB/issue/$1/body"; }
 body 21 'Format the cart total'; body 22 $'Format the cart total\n'; body 23 'Format the cart total'
-body 24 'Format the cart total'
+body 24 'Format the cart total'; body 45 'Format the cart total'
 comments() { cat "$STUB/comments/$1" 2>/dev/null; }
 labelled() { grep -qxF ready-for-agent "$STUB/issue/$1/labels" 2>/dev/null; }
 run "$T/wt" approve 21 ready-for-agent 2026-12-18 "go ahead with #21"
@@ -175,6 +175,9 @@ run "$T/wt" approve 22 ready-for-agent 2026-12-18 "build and merge #22" merge-on
 expect "approve, merge on ready, label already there: comment ends '; merge on ready'" 0 "commented on issue 22" "labelled 22" \
   '[ "$(comments 22)" = "build-issue: approved by the owner on 2026-12-18 (\"build and merge #22\"); body 454e60ae4fbc; merge on ready" ]' \
   '[ "$(grep -c . "$STUB/labels")" = 1 ]'
+run "$T/wt" approve 45 ready-for-agent 2026-12-18 "build and merge #45, full tier too" merge-on-ready-full-tier
+expect "approve, merge on ready for the full tier too: comment ends '; merge on ready, full tier too'" 0 "commented on issue 45" "labelled 45" \
+  '[ "$(comments 45)" = "build-issue: approved by the owner on 2026-12-18 (\"build and merge #45, full tier too\"); body 9fd4c94081c9; merge on ready, full tier too" ]'
 run "$T/wt" approve 23 ready-for-agent 2026-12-18 "go" merge
 expect "approve with a fifth word other than merge-on-ready: usage" 2 "^gate: .*merge-on-ready" "no_comment 23" "! labelled 23"
 run "$T/wt" approve 23 ready-for-agent 2026-12-18
@@ -188,7 +191,11 @@ nofail
 
 echo "approval"
 run "$T/wt" approval 21;  expect "approval: the body is as approved" 0 "approval holds: issue 21's body is as approved \(body 9fd4c94081c9\)$"
-run "$T/wt" approval 22;  expect "approval: as approved, merge on ready" 0 "approval holds: .*body 454e60ae4fbc.*; merge on ready"
+run "$T/wt" approval 22;  expect "approval: as approved, merge on ready" 0 "approval holds: .*body 454e60ae4fbc\); merge on ready$"
+run "$T/wt" approval 45;  expect "approval: as approved, merge on ready for the full tier too" 0 "approval holds: .*body 9fd4c94081c9\); merge on ready, full tier too$"
+body 45 'Format the cart total, in euros'
+run "$T/wt" approval 45
+expect "approval: full tier too, the body edited since: refused, voiding its merge on ready" 1 "^gate: issue 45's body changed since its approval \(approved body 9fd4c94081c9, now dd8a947c1e10\), which voids it and its merge on ready, full tier too;" one_line
 run "$T/wt" approval 23;  expect "approval: no approval comment: refused" 1 "^gate: issue 23 has no approval comment" one_line
 printf '%s\n' 'build-issue: approved by the owner on 2026-12-01 ("go"); body 9fd4c94081c9' \
   'build-issue: approved by the owner on 2026-12-02 ("go; body 9fd4c94081c9"); body dd8a947c1e10; merge on ready' > "$STUB/comments/24"
