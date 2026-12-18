@@ -6,9 +6,9 @@ description: "Turn what the owner describes into a GitHub issue written for both
 # File an issue
 
 The owner describes something: a bug they saw, a change they want. It becomes a GitHub issue that
-the owner can read in plain words and a builder can build from without asking anything, and then
-the owner decides whether it is built. Nothing is built here; approval hands over to the
-`build-issue` skill, installed beside this one.
+the owner can read in plain words and a builder can build from without asking anything; then the
+owner decides whether it is built. Nothing is built here: approval hands over to the `build-issue`
+skill, installed beside this one.
 
 The *issue template*, *approval label* and *sign-off* settings come from the `## Building issues`
 section of `CLAUDE.md` (or `AGENTS.md`), described in `../build-issue/settings.md`; each has a
@@ -53,23 +53,10 @@ Give the owner the issue's title, number and link, its plain summary, and anythi
 and ask whether to build it. Approval is the owner's word in the conversation ("approved", "go
 ahead", "build it"); nothing else counts, and you never approve on their behalf.
 
-On approval, record it and hand over:
-
-```sh
-fp=$(gh issue view N --json body -q .body | shasum -a 256 | cut -c1-12)
-gh label create <approval label> 2>/dev/null
-gh issue edit N --add-label <approval label>
-gh issue comment N --body "build-issue: approved by the owner on <date> (\"<their words>\"); body $fp"
-```
-
-When the owner approves the merge too ("approved, merge when ready", "build and merge it"), the
-comment ends `; merge on ready` (the `build-issue` skill, section 1).
-
-The *approval label* setting names the label (default `ready-for-agent`). Adding a label the
-repository lacks fails, so create it first: `gh label create <approval label>` (it fails harmlessly
-when the label exists). Then follow the `build-issue` skill for issue N,
-starting at its section 0.
+On approval, record it exactly as the `build-issue` skill's section 1 **Approval** does
+(`../build-issue/SKILL.md`: the approval label, and the comment quoting the owner with the body's
+fingerprint, ending `; merge on ready` when the owner approves the merge too, as in "approved, merge
+when ready" or "build and merge it"). Then follow that skill for issue N, starting at its section 0.
 
 If the owner asks for changes instead, edit the body (`gh issue edit N --body-file -`) and ask
-again. After approval the body is not edited: later decisions go in comments, and an edited body
-needs approving again.
+again.

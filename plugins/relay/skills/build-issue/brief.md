@@ -17,15 +17,7 @@ Scratch files go inside the worktree, deleted before committing, or in your sess
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
-before you report. Other builds share this machine: run the tests of what you change, one file at a
-time, as you work, and the *quick check* before handing over and after each review fix. Once the
-review is clean, run the whole *check* once on the clean head (the reviewed head plus any fixes
-made after the clean round), where the project records its runs (else the gate runs it on the pushed head),
-with the *extra tests* in the same heavy ticket. Every run of the *check*, the *quick check* and the
-*extra tests* goes through the *heavy checks* setting where there is one; a per-file test run goes
-direct. Until the review is clean the *quick check* is what proves the tree, so where there is one
-the *check* never runs on code the review may still change; without one, use the *check* throughout.
-Never load the machine on purpose.
+before you report. Other builds share this machine: never load it on purpose.
 
 ## Read first
 
@@ -61,11 +53,19 @@ Stop the same way when investigation shows the issue's plan will not work as wri
   on it.
 - **Leftovers:** a test cleans up what it creates, even when it fails. Before reporting, look in the
   temporary directory for what your runs left and remove it; list anything left elsewhere.
-- **Checks:** the tests of what you change, one file at a time, as you work; the *quick check* before
-  handing over and after each review fix; then, once the review is clean, the *check* setting once
-  on exactly that committed tree, and each *extra test* setting the number of times it says, in the
-  same heavy ticket. A docs-only change (every changed file is Markdown, `.md`) needs no check run,
-  unless the *check* itself checks Markdown.
+- **Checks**, in this order:
+  - as you work, the tests of what you change, one file at a time, run direct;
+  - before handing over and after each review fix, the *quick check*. Until the review is clean it
+    is what proves the tree, so the *check* never runs on code the review may still change; where
+    there is no *quick check*, use the *check* throughout;
+  - once the review is clean, where the project records its runs, the whole *check* once on exactly
+    the clean head (the reviewed head plus any fixes made after the clean round, committed), and
+    each *extra test* the number of times it says, in the same heavy ticket. Where the project
+    records nothing, the gate runs it on the pushed head.
+
+  Every run of the *check*, the *quick check* and the *extra tests* goes through the *heavy checks*
+  setting where there is one. A docs-only change (every changed file is Markdown, `.md`) needs no
+  check run, unless the *check* itself checks Markdown.
 - **Commits** end with the *sign-off* setting's lines.
 - **Up to date:** before the final *check* run, rebase onto `origin/<default branch>` if it has
   moved, and regenerate generated files rather than merging them.
@@ -74,13 +74,14 @@ Stop the same way when investigation shows the issue's plan will not work as wri
 
 Push the branch and open a DRAFT PR, or push to the existing one when you are fixing review
 findings; a review fix is pushed once the *quick check* passes. Its body says what each decision
-built, lists your engineering choices, gives the mutation results and the checks you ran, and ends with `Closes #N` (or
-`Part of #N`) and the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
+built, lists your engineering choices, gives the mutation results and the checks you ran, and ends
+with `Closes #N` (or `Part of #N`) and the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
 `@name` anywhere on GitHub.
 
 ## Report back
 
 End with: the PR number and its head commit; each check you ran and its result, with the sha the
 *check* ran on and its log path (or the project's check record path); the mutation results;
-your engineering choices; the guarded files' hashes; your leftovers; and anything you stopped on. Your report is read as a claim: the session
-confirms your checks on the pushed head before anything is called ready.
+your engineering choices; the guarded files' hashes; your leftovers; and anything you stopped on.
+Your report is read as a claim: the session confirms your checks on the pushed head before anything
+is called ready.

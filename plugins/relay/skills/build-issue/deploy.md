@@ -5,11 +5,9 @@ the owner there is nothing to run.
 
 1. **The head is green.** Deploy only a head that has passed *check*: after fetching, read the
    default branch's tip and accept a green record or a run this session made that names it. Where
-   the tip has none, find the nearest commit at or below it that has one; a tip that differs from
-   that commit only by Markdown (`.md`) files is exempt — compare with `git diff --name-only
-   --no-renames <checked commit> <tip>`, unless the *check* itself checks Markdown. When no passing
-   check covers the tip — none at the tip, and the delta from the nearest green below it is not all
-   Markdown — run the *check* at the tip first, in a scratch worktree at exactly that commit (the
+   the tip has none, find the nearest commit at or below it that has one; a tip whose difference
+   from it is docs-only is exempt ([docs-only.md](docs-only.md)). When no passing check covers the
+   tip, run the *check* at the tip first, in a scratch worktree at exactly that commit (the
    *worktree setup* setting there, never a *protected path*), through *Heavy checks* where set.
    Without all this, deploy nothing and say which head lacks a check.
 2. **Deploy the head read above, exactly.** Fast-forward the deploy tree to that commit — green,
