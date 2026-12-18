@@ -277,7 +277,8 @@ When this session builds, it follows brief.md itself.
    the gate light, and was reviewed (a trivial PR that skipped review waits for "merge"); every item
    above has its evidence; it has nothing under **Decisions to confirm**
    and no **Look at yourself**; and its head is still the ready comment's commit. Merge it as
-   [merge.md](merge.md) section 2 does, follow [after-merge.md](after-merge.md), then send the
+   [merge.md](merge.md) section 2 does, follow [after-merge.md](after-merge.md) with that merge as a
+   group of its own, then send the
    report with the line `Merged on your word with the approval ("<their words>") as <merge commit>`.
    Otherwise it waits for "merge" as usual, and the report says which condition failed. No deploy
    follows either way.

@@ -29,7 +29,7 @@ branch and the remote branch, prints the local branch's old tip, and says which 
 **Then check the default branch, once per group of merges.** A *group* is at most three of the PRs
 one instruction from the owner names ("merge #A and #B", "merge all"), or the PRs one "merged"
 message reports, taken in the order given and split into consecutive threes by the order they land;
-PRs from separate instructions start separate groups. Land a group's merges in order, and let an
+PRs from separate instructions start separate groups, and a PR merged on ready (SKILL.md section 5) is a group of its own. Land a group's merges in order, and let an
 early merge only confirm, record its own merge and clean up: the group's check and its result
 record happen once, after the group's last landed merge. A later group may merge while an earlier group's check waits
 or runs. Before recording anything, read `gh pr view <pr> --json state,mergeCommit` for every PR in
