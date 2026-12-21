@@ -25,7 +25,7 @@ the repository root.
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
 | **Worktree setup** | no | Commands that make a fresh worktree buildable, such as installing dependencies from the lockfile | Run once in each new worktree |
 | **Protected paths** | no | Trees something live runs from, and what alone may move them (usually the deploy) | Never built in, pulled or fast-forwarded |
-| **Generated files** | no | Each generated file or directory, and the command that regenerates it | The only way they change; regenerated on a conflict |
+| **Generated files** | no | Each generated file or directory, and the command that regenerates it | The only way they change; regenerated on a conflict; counted apart from the hand-written size |
 | **Must change together** | no | Areas that change in lockstep, such as two backends or a schema and its fixtures | Changed together in one PR; reaching one makes the build heavy |
 | **Heavy areas** | no | Code whose change needs a background agent however small it looks, such as a scheduler or stored samples | Reaching one makes the build heavy |
 | **Hard rules** | no | Rules quoted verbatim in every brief, such as services and databases a builder may not write to | Pasted word for word into the brief, ahead of the skill's own rules |

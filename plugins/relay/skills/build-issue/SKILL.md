@@ -152,11 +152,14 @@ counts as delivered only once a report handles it.
 
 1. **Review, by tier.** Each build is **light** or **full**, set when it starts by the *review tiers*
    setting (default: light is a change in one area of about 300 lines or fewer that reaches no hard
-   rule, *heavy area*, stored data or security). It is raised to full when its review finds a
-   must-fix finding this session cannot fix itself. **Light:** one focused review round. **Full:** up
-   to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer, no decision the
-   issue had not made) that a builder agent built may skip review, unless the *review tiers* setting
-   rules it out.
+   rule, *heavy area*, stored data or security). Size counts hand-written lines: `git diff --numstat`
+   over paths not under the *generated files* setting, as [second-reviewer.md](second-reviewer.md)
+   **Counting** does. A generated file changes only through its command, and a large generated
+   change is background work (section 2) whatever the tier. It is raised to full when its review
+   finds a must-fix finding this session cannot fix itself. **Light:** one focused review round.
+   **Full:** up to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer,
+   no decision the issue had not made) that a builder agent built may skip review, unless the
+   *review tiers* setting rules it out.
 
    The reviewer is a SEPARATE agent, told to read `<skill dir>/review.md` and given the PR number,
    the issue number, the worktree, the *review extras* setting and, on a re-review, the last
@@ -241,6 +244,8 @@ counts as delivered only once a report handles it.
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
+     when a *generated files* path changed, the same figures again without those paths, so the
+     hand-written size reads plain;
      when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
      the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
    - **Decisions to confirm**: what the builder chose that the issue did not say, anything a

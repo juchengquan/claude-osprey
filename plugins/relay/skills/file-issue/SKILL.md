@@ -54,9 +54,11 @@ and ask whether to build it. Approval is the owner's word in the conversation ("
 ahead", "build it"); nothing else counts, and you never approve on their behalf.
 
 On approval, record it as the `build-issue` skill's section 1 **Approval** says
-(`../build-issue/SKILL.md`), merge on ready included when the owner approves the merge too ("approved,
-merge when ready", "build and merge it"), with
+(`../build-issue/SKILL.md`):
 `<this skill's dir>/../build-issue/gate.sh approve N <approval label> <date> "<their words>"`.
+Add `merge-on-ready` when the owner approves the merge too ("approved, merge when ready", "build
+and merge it"); when those same words also say the full tier ("build and merge it, full tier
+too"), add `merge-on-ready-full-tier` instead.
 Then follow that skill for issue N, starting at its section 0.
 
 If the owner asks for changes instead, edit the body (`gh issue edit N --body-file -`) and ask

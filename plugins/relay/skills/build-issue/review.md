@@ -28,8 +28,9 @@ section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding st
 - **Standards:** each place the diff breaks a documented standard, citing the file and the rule; and
   names that do not use the glossary's terms. Code smells are judgement calls, marked as such.
 - **Decisions the issue did not make:** behaviour a user or the data would see that nobody decided.
-- **The settings:** generated files regenerated through their commands, areas that must change
-  together changed together, no hard rule broken.
+- **The settings:** generated files regenerated through their commands, and a generated file that
+  changed with nothing producing it changed (or the reverse) raised as a decision; areas that must
+  change together changed together, no hard rule broken.
 - **Review extras:** run each one whose condition holds, such as a migration tried on a copy of real
   data, and report what it showed.
 
