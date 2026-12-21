@@ -10,8 +10,10 @@ to check, not evidence. `gh` is the GitHub CLI (`gh-cli` where `gh` is not insta
 ## Read
 
 `gh issue view N --comments` (decisions recorded there bind the PR), `gh pr view P`, the diff
-against the default branch (`git diff origin/<default branch>...HEAD`), and the `## Building issues`
-section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding standards
+against the default branch (`git diff origin/<default branch>...HEAD`), or the review pack when you
+are given one: README.md first, then diff.patch (delta.patch on a re-review), whose commits are
+pinned, so read those files rather than gathering the diff from the worktree's history; and the
+`## Building issues` section of `CLAUDE.md` (or `AGENTS.md`), with the project's documented coding standards
 (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, and what `CLAUDE.md` / `AGENTS.md` say about code) and
 `GLOSSARY.md` where they exist.
 
@@ -49,15 +51,23 @@ goes through the *heavy checks* setting where there is one, as building checks d
 record naming the head may be cited instead of rerunning anything heavy. Every file the *guarded
 files* setting names keeps its hash, before and after your runs.
 
+## Time limits
+
+Run every command under a time limit: `timeout 300 <command>`, or 900 seconds for a test run.
+Where `timeout` is not installed, use `gtimeout` if there is one, else
+`perl -e 'alarm shift; exec @ARGV' 300 <command>`. Never wait in a loop on a condition: run the
+command once, under its limit. A run that hits the limit is reported unchecked, with the command
+that settles it, and the review goes on.
+
 ## Report
 
 This may be a re-review after fixes, given the last reviewed head: check that each earlier finding
 (on the PR, in its `gh pr view P --comments`) is resolved in the new head, and review what changed
-since that head, not the whole PR again. When the last reviewed head is an ancestor of `HEAD`
-(`git merge-base --is-ancestor <last> HEAD`), that is `git diff <last>..HEAD`. When the branch was
-rebased since, compare the commits instead: `git range-diff $(git merge-base <last> origin/<default
-branch>)..<last> $(git merge-base HEAD origin/<default branch>)..HEAD`; where that commit cannot be
-read, review the whole PR again.
+since that head, not the whole PR again. With a review pack, delta.patch is that change. Without
+one: when the last reviewed head is an ancestor of `HEAD` (`git merge-base --is-ancestor <last>
+HEAD`), that is `git diff <last>..HEAD`. When the branch was rebased since, compare the commits
+instead: `git range-diff $(git merge-base <last> origin/<default branch>)..<last> $(git merge-base
+HEAD origin/<default branch>)..HEAD`; where that commit cannot be read, review the whole PR again.
 
 Findings ranked by severity, each with its evidence and the change that would fix it, and each
 marked **must fix** (wrong behaviour, a broken rule, a missing or wrong test, an unmet acceptance

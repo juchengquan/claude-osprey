@@ -35,7 +35,7 @@ the repository root.
 | **Max parallel builds** | no | How many builds may run at once | Default 2 |
 | **Mutation time limit** | no | How long a builder spends on one review fix round's mutation checks (the first build checks every guard, unlimited) | Builders (brief.md); default 20 minutes |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
-| **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the reviewer when the condition holds |
+| **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run when the condition holds: one that needs no judgement of the code starts as its own agent beside the reviewer, the rest by the reviewer |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
 | **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Only on "deploy and check"; without it there is nothing to deploy |
 | **Approval label** | no | The label that marks an issue approved for building | Default `ready-for-agent` (the name the `triage` skill uses) |

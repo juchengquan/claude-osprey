@@ -15,6 +15,10 @@ what is shown, hard rules and documented standards, and anything fragile under r
 state). Report each finding with evidence as review.md asks; do not report style or naming."
 Neither sees the other's report.
 
+The orchestrator records both agent ids. On a re-review it resumes both with SendMessage, each
+given the new head and the delta (check your earlier findings first, then review the delta); a
+resume that fails starts a fresh reviewer for that part instead.
+
 **The round.** The orchestrator confirms each finding has its evidence as each report arrives, and
 drops duplicates (where the two mark one finding differently, the stricter mark holds: must fix,
 then nit (fails safe), then nit). Fixes start on the first report. The builder's findings are those

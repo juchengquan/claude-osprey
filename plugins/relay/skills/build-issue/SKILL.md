@@ -167,6 +167,15 @@ counts as delivered only once a report handles it.
    installed AND the repository is set up for it (its `## Agent skills` block exists), it can run
    beside review.md.
 
+   Before it starts, write the review pack from the worktree (`<skill dir>/gate.sh pack P [last
+   head]`) and give the reviewer the folder it prints: README.md first, then diff.patch, and
+   delta.patch on a re-review. A review extra that needs no judgement of the code (settings.md
+   **Review extras**) starts as its own agent in the same message as the reviewer, not after it.
+
+   Record each reviewer's agent id. On a re-review, resume the reviewer with SendMessage, giving
+   the new head and the delta: it checks its earlier findings first, then reviews the delta. When
+   the resume fails, start a fresh reviewer on review.md and the pack instead.
+
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines or more than 10 files changed, measured
    once when review starts, on the head as first pushed. Read [second-reviewer.md](second-reviewer.md)
