@@ -70,9 +70,10 @@
 #                                   where HEAD left origin/<default branch>, head is HEAD, and
 #                                   <last head> is resolved as a commit; when one does not resolve
 #                                   it writes nothing and fails. diff.patch is base..head with
-#                                   function context, delta.patch is <last head>..head; the
-#                                   credentials in URLs and tokens with a known prefix are
-#                                   masked. README.md names the three commits, each changed file,
+#                                   function context, delta.patch is <last head>..head (after a
+#                                   rebase it also shows the new base's changes, which README.md
+#                                   notes); the credentials in URLs and tokens with a known prefix
+#                                   are masked. README.md names the pinned commits, each changed file,
 #                                   the size in files and added/removed lines (the hand-written
 #                                   ones apart from the *generated files* setting, read from the
 #                                   head's CLAUDE.md or AGENTS.md), the tier that size suggests,
@@ -318,8 +319,10 @@ generated_paths() {
 setting_text() {
   local f text
   for f in CLAUDE.md AGENTS.md; do
-    text=$(git show "$1:$f" 2>/dev/null | awk -v label="**$2:**" '
-      index($0, "- " label) == 1 { on = 1; sub(/^- \*\*[^*]+:?\*\*:?[ \t]*/, ""); printf "%s", $0; next }
+    text=$(git show "$1:$f" 2>/dev/null | awk -v name="$2" '
+      index($0, "- **" name) == 1 &&
+        (substr($0, length("- **" name) + 1, 1) == ":" || substr($0, length("- **" name) + 2, 1) == ":") {
+        on = 1; sub(/^- \*\*[^*]+:?\*\*:?[ \t]*/, ""); printf "%s", $0; next }
       on && /^[ \t]/ { sub(/^[ \t]+/, ""); printf " %s", $0; next }
       on { exit }')
     [ -z "$text" ] || { printf '%s\n' "$text"; return 0; }
@@ -519,7 +522,7 @@ decisions)
   ;;
 pack)
   [ $# -ge 1 ] && [ $# -le 2 ] || usage "pack needs a PR number and, at most, the last reviewed head"
-  P=$1 last=
+  P=$1 last= rebased=
   default_branch
   fetch
   base=$(git merge-base HEAD "origin/$db") || die "HEAD and origin/$db share no commit; nothing written"
@@ -528,7 +531,7 @@ pack)
     last=$(git rev-parse --verify -q --end-of-options "$2^{commit}") ||
       die "the last head '$2' does not resolve to a commit; nothing written"
   fi
-  git diff --numstat "$base" "$head" > "$tmpd/numstat" 2>"$errf" ||
+  git diff --numstat --no-ext-diff --no-renames "$base" "$head" > "$tmpd/numstat" 2>"$errf" ||
     die "could not diff $base..$head: $(why)"
   generated_paths "$head" > "$tmpd/generated"
   check=$(setting_text "$head" Check)
@@ -549,13 +552,14 @@ pack)
   done
   dirty=$(git status --porcelain)
   mkdir "$tmpd/pack"
-  git diff --function-context "$base" "$head" > "$tmpd/pack/diff.patch" 2>"$errf" ||
+  git diff --function-context --no-ext-diff "$base" "$head" > "$tmpd/pack/diff.patch" 2>"$errf" ||
     die "could not write the diff $base..$head: $(why)"
   mask "$tmpd/pack/diff.patch"
   if [ -n "$last" ]; then
-    git diff --function-context "$last" "$head" > "$tmpd/pack/delta.patch" 2>"$errf" ||
+    git diff --function-context --no-ext-diff "$last" "$head" > "$tmpd/pack/delta.patch" 2>"$errf" ||
       die "could not write the delta $last..$head: $(why)"
     mask "$tmpd/pack/delta.patch"
+    git merge-base --is-ancestor "$last" "$head" || rebased=1
   fi
   {
     echo "# Review pack: PR #$P"
@@ -568,15 +572,17 @@ pack)
     echo "hand-written: $lf files, +$la -$ld"
     echo "generated: $gf files, +$ga -$gd"
     echo "tier by size: $tier (about 300 lines or fewer is light; the project's review tiers setting decides)"
-    [ -z "$check" ] || echo "check: $check"
+    [ -z "$check" ] || printf 'check: %s\n' "$check"
     echo
     echo "files changed:"
     printf '%s' "$list"
     [ -z "$rules" ] || echo "rule files: $rules"
     echo "diff.patch: $base..$head, function context"
     [ -z "$last" ] || echo "delta.patch: $last..$head, function context"
+    [ -z "$rebased" ] || echo "note: the branch was rebased since the last review, so delta.patch also shows the new base's changes"
     [ -z "$dirty" ] || echo "note: the worktree has uncommitted changes, which are not in this pack"
   } > "$tmpd/pack/README.md"
+  mask "$tmpd/pack/README.md"
   packd=$(mktemp -d "${TMPDIR:-/tmp}/relay-pack.XXXXXX") || die "cannot make a temporary directory"
   mv "$tmpd/pack"/* "$packd"/ || { rm -rf "$packd"; die "could not move the pack into place"; }
   echo "$packd"

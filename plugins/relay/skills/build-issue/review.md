@@ -34,7 +34,7 @@ pinned, so read those files rather than gathering the diff from the worktree's h
   changed with nothing producing it changed (or the reverse) raised as a decision; areas that must
   change together changed together, no hard rule broken.
 - **Review extras:** run each one whose condition holds, such as a migration tried on a copy of real
-  data, and report what it showed.
+  data, and report what it showed; one the orchestrator runs as its own agent is not run here.
 
 Walk only the scenarios the diff reaches (on a re-review, what changed since the last reviewed head,
 as **Report** says); every requirement and acceptance item above is still checked. Take the mutation

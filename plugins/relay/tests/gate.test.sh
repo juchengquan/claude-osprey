@@ -573,18 +573,26 @@ cat > "$T/pack/CLAUDE.md" <<'EOF'
   and tests
 - **Generated files:** `web/dist` via `make ui`; `api/openapi.json` via `make openapi`
 EOF
-git -C "$T/pack" add CLAUDE.md
+mkdir -p "$T/pack/web/dist"
+printf 'old\nold\nold\n' > "$T/pack/web/dist/old.js"
+git -C "$T/pack" add CLAUDE.md web/dist/old.js
 git -C "$T/pack" commit -qm "settings: generated files"
 git -C "$T/pack" push -q origin main
 pbase=$(git -C "$T/pack" rev-parse HEAD)
 git -C "$T/pack" checkout -q -b pack
+# main moves on after the branch left it, so origin/main is not the merge base
+git -C "$T/pack" checkout -q main
+printf 'm\n' > "$T/pack/main-only.txt"
+git -C "$T/pack" add main-only.txt && git -C "$T/pack" commit -qm "main moves on"
+git -C "$T/pack" push -q origin main
+git -C "$T/pack" checkout -q pack
 mkdir -p "$T/pack/src" "$T/pack/web/dist"
 printf 'https://user:pass@example.com/x\nghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsk-ant-api03-bbbbbbbbbbbbbbbbbbbb\nAKIAIOSFODNN7EXAMPLE\ndisk-usage-abcdefghijklmnopqrstuv\n' > "$T/pack/src/app.sh"
 printf 'a\nb\n' > "$T/pack/src/more.sh"
 printf 'one\ntwo\nthree\n' > "$T/pack/web/dist/out.js"
 git -C "$T/pack" add -A && git -C "$T/pack" commit -qm "add code"
 pmid=$(git -C "$T/pack" rev-parse HEAD)
-printf 'A\nB\n' > "$T/pack/src/more.sh"
+printf 'A\nB\nghp_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n' > "$T/pack/src/more.sh"
 git -C "$T/pack" commit -qam "change more"
 phead=$(git -C "$T/pack" rev-parse HEAD)
 packtmp="$T/packtmp"; mkdir "$packtmp"
@@ -599,7 +607,7 @@ expect "pack: README names the pinned commits, the size with generated files apa
   'grep -qx "base: $pbase" "$PACK/README.md"' \
   'grep -qx "head: $phead" "$PACK/README.md"' \
   '! grep -q "last reviewed" "$PACK/README.md"' \
-  'grep -qx "hand-written: 2 files, +7 -0" "$PACK/README.md"' \
+  'grep -qx "hand-written: 2 files, +8 -0" "$PACK/README.md"' \
   'grep -qx "generated: 1 files, +3 -0" "$PACK/README.md"' \
   'grep -q "^tier by size: light" "$PACK/README.md"' \
   'grep -qx "check: make check: lint, types and tests" "$PACK/README.md"' \
@@ -614,11 +622,31 @@ expect "pack: credentials and known token prefixes are masked, a token-like word
 rm -rf "$PACK"
 runp 7 "$pmid"
 PACK=$(tail -1 <<<"$out")
-expect "pack with a last head: delta.patch of that range only, named in the README" 0 "relay-pack" \
+expect "pack with a last head: delta.patch of that range only, masked, named in the README" 0 "relay-pack" \
   'test -f "$PACK/delta.patch"' \
   'grep -qx "last reviewed: $pmid" "$PACK/README.md"' \
   'grep -qx "delta.patch: $pmid..$phead, function context" "$PACK/README.md"' \
-  'grep -q "src/more.sh" "$PACK/delta.patch"' '! grep -q "src/app.sh" "$PACK/delta.patch"'
+  '! grep -q "rebased" "$PACK/README.md"' \
+  'grep -q "src/more.sh" "$PACK/delta.patch"' '! grep -q "src/app.sh" "$PACK/delta.patch"' \
+  '! grep -q "ghp_bbbb" "$PACK/delta.patch"' 'grep -qF "ghp_***" "$PACK/delta.patch"'
+rm -rf "$PACK"
+rm "$T/pack/web/dist/old.js"
+seq 1 320 > "$T/pack/src/big.sh"
+printf '\000\001' > "$T/pack/src/bin.dat"
+git -C "$T/pack" add -A && git -C "$T/pack" commit -qm "a deletion, a big change, a binary file"
+runp 7
+PACK=$(tail -1 <<<"$out")
+expect "pack: a big change: full tier; a generated file deleted, a binary file counted as 0" 0 "relay-pack" \
+  'grep -q "^tier by size: full" "$PACK/README.md"' \
+  'grep -qx "generated: 2 files, +3 -3" "$PACK/README.md"' \
+  'grep -qx "+0 -3 web/dist/old.js (generated)" "$PACK/README.md"' \
+  'grep -qx "+0 -0 src/bin.dat" "$PACK/README.md"'
+rm -rf "$PACK"
+runp 7 main
+PACK=$(tail -1 <<<"$out")
+expect "pack: a last head that is not an ancestor: the README says the delta also shows the new base" 0 "relay-pack" \
+  'grep -q "^note: the branch was rebased since the last review" "$PACK/README.md"' \
+  'grep -q "src/app.sh" "$PACK/delta.patch"'
 rm -rf "$PACK"
 runp 7 no-such-commit
 expect "pack, a last head that does not resolve: refused, nothing written" 1 \

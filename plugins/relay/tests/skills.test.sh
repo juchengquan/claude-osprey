@@ -17,13 +17,15 @@ md=$(find "$skills" -name '*.md' | sort)
 norm() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd)" "$(basename "$1")"); }
 
 # The link targets in one file: fenced code, inline code, titles, anchors, empty targets
-# and other schemes dropped. A target may hold one level of parentheses, as a(b).md does.
+# and other schemes dropped. A target may hold one level of parentheses, as a(b).md does; links
+# may be inline ("](t)"), reference definitions ("[x]: t") or HTML ("href=\"t\"").
 links() {
   [ -n "$1" ] || return 0
   awk '/^[ \t]*(```|~~~)/ { fence = !fence; next } !fence { print }' "$1" |
   sed -e 's/`[^`]*`//g' |
-  grep -oE '\]\(([^()]|\([^()]*\))*\)' |
-  sed -e 's/^](//' -e 's/)$//' -e 's/[[:space:]]*"[^"]*"$//' -e "s/[[:space:]]*'[^']*'\$//" -e 's/#.*$//' |
+  grep -oE '\]\(([^()]|\([^()]*\))*\)|^[[:space:]]*\[[^]]+\]:[[:space:]]*[^[:space:]]+|href="[^"]+"' |
+  sed -e 's/^](//' -e 's/)$//' -e 's/^[[:space:]]*\[[^]]*\]:[[:space:]]*//' -e 's/^href="//' -e 's/"$//' \
+    -e 's/[[:space:]]*"[^"]*"$//' -e "s/[[:space:]]*'[^']*'\$//" -e 's/#.*$//' |
   grep -vE '^https?://|^mailto:|^[a-z]+:|^$'
 }
 
@@ -53,7 +55,14 @@ while IFS= read -r f; do
   d=$(basename "$(dirname "$f")")
   fm=$(sed -n '/^---$/,/^---$/p' "$f")
   name=$(sed -n 's/^name:[[:space:]]*//p' <<<"$fm" | head -1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\\(.*\\)'\$/\1/")
-  desc=$(sed -n 's/^description:[[:space:]]*//p' <<<"$fm" | head -1)
+  desc=$(awk '
+    /^description:[ \t]*/ {
+      d = $0; sub(/^description:[ \t]*/, "", d)
+      if (d ~ /^[>|][+-]?$/) { block = 1; next }
+      print d; exit
+    }
+    block && /^[ \t]+[^ \t]/ { sub(/^[ \t]+/, ""); print; exit }
+    block && /^[^ \t]/ { exit }' <<<"$fm")
   [ "$name" = "$d" ] || fail "$d/SKILL.md: name is '$name', not '$d'"
   [ -n "$desc" ] || fail "$d/SKILL.md: no description in its frontmatter"
 done <<<"$md"
@@ -71,6 +80,8 @@ section() {
 }
 table=$(section "The settings" | sed -n 's/^| \*\*\([^*]*\)\*\* |.*$/\1/p' | sort)
 template=$(section "Template" | sed -n 's/^- \*\*\([^*]*\):\*\*.*$/\1/p' | sort)
+[ -n "$table" ] || fail "settings.md: the settings table parsed empty, so nothing was compared"
+[ -n "$template" ] || fail "settings.md: the template parsed empty, so nothing was compared"
 while IFS= read -r s; do
   [ -n "$s" ] || continue
   grep -qxF "$s" <<<"$template" || fail "settings.md: the table has '$s', the template does not"

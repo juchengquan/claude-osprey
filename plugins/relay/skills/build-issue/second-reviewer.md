@@ -17,9 +17,9 @@ Neither sees the other's report.
 
 The orchestrator records both agent ids in the worktree's `$(git rev-parse --git-dir)/relay-reviewers`
 (one `<part> <id>` line each, so a compacted session still has them). On a re-review it resumes both
-with SendMessage, each given the new head and the delta (check your earlier findings first, then
-review the delta); a resume that fails starts a fresh reviewer for that part instead, and its line
-is replaced.
+with SendMessage, each given the new head and the new pack folder (its delta.patch; check your
+earlier findings first, then review the delta); a resume that fails starts a fresh reviewer for that
+part instead, and its line is replaced.
 
 **The round.** The orchestrator confirms each finding has its evidence as each report arrives, and
 drops duplicates (where the two mark one finding differently, the stricter mark holds: must fix,
