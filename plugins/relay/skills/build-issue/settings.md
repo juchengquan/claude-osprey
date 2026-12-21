@@ -25,7 +25,7 @@ the repository root.
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
 | **Worktree setup** | no | Commands that make a fresh worktree buildable, such as installing dependencies from the lockfile | Run once in each new worktree |
 | **Protected paths** | no | Trees something live runs from, and what alone may move them (usually the deploy) | Never built in, pulled or fast-forwarded |
-| **Generated files** | no | Each generated file or directory, and the command that regenerates it | The only way they change; regenerated on a conflict |
+| **Generated files** | no | Each generated file or directory, and the command that regenerates it | The only way they change; regenerated on a conflict; counted apart from the hand-written size |
 | **Must change together** | no | Areas that change in lockstep, such as two backends or a schema and its fixtures | Changed together in one PR; reaching one makes the build heavy |
 | **Heavy areas** | no | Code whose change needs a background agent however small it looks, such as a scheduler or stored samples | Reaching one makes the build heavy |
 | **Hard rules** | no | Rules quoted verbatim in every brief, such as services and databases a builder may not write to | Pasted word for word into the brief, ahead of the skill's own rules |
@@ -34,8 +34,9 @@ the repository root.
 | **Second reviewer** | no | When a full build gets two reviewers | Default in second-reviewer.md: more than 400 changed lines or more than 10 files |
 | **Max parallel builds** | no | How many builds may run at once | Default 2 |
 | **Mutation time limit** | no | How long a builder spends on one review fix round's mutation checks (the first build checks every guard, unlimited) | Builders (brief.md); default 20 minutes |
+| **Review time limit** | no | How long one reviewer command may run | Reviewers (review.md); default 300 seconds a command, 900 for a test run |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
-| **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run by the reviewer when the condition holds |
+| **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run when the condition holds: one that needs no judgement of the code starts as its own agent beside the reviewer, the rest by the reviewer |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
 | **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Only on "deploy and check"; without it there is nothing to deploy |
 | **Approval label** | no | The label that marks an issue approved for building | Default `ready-for-agent` (the name the `triage` skill uses) |
@@ -72,6 +73,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 - **Second reviewer:** when <condition>
 - **Max parallel builds:** <N>
 - **Mutation time limit:** <minutes> minutes
+- **Review time limit:** <seconds> a command, <seconds> a test run
 - **Guarded files:** `<path>` <sha256, first 16 hex>
 - **CI wait:** <minutes> minutes
 - **Approval label:** `ready-for-agent`

@@ -63,6 +63,23 @@
 #                                   comment (first line "Decisions") record it, say "full tier" for
 #                                   the full tier, and is its <sfp> the latest Spec comment's now?
 #                                   Reads only
+#   gate.sh pack P [last head]
+#                                   from the build's worktree: write the review pack for PR P, one
+#                                   folder holding README.md, diff.patch and, with <last head>,
+#                                   delta.patch, and print the folder last. It is pinned: base is
+#                                   where HEAD left origin/<default branch>, head is HEAD, and
+#                                   <last head> is resolved as a commit; when one does not resolve
+#                                   it writes nothing and fails. diff.patch is base..head with
+#                                   function context, delta.patch is <last head>..head (after a
+#                                   rebase it also shows the new base's changes, which README.md
+#                                   notes); the credentials in URLs and tokens with a known prefix
+#                                   are masked. README.md names the pinned commits, each changed file,
+#                                   the size in files and added/removed lines (the hand-written
+#                                   ones apart from the *generated files* setting, read from the
+#                                   head's CLAUDE.md or AGENTS.md), the tier that size suggests,
+#                                   the *check* setting from the same file, and the rule files.
+#                                   The folder is in the session's temporary directory, never in
+#                                   the worktree.
 #   gate.sh landed <P>:<N> ...      a group of at most three merges, each PR P with its issue N:
 #                                   which landed (MERGED, its merge commit on the default branch),
 #                                   in landing order; which left the group; the group's text
@@ -277,6 +294,67 @@ group() {
   if [ ${#gc[@]} -gt 1 ]; then grp="group from ${gc[0]} through $last, in order: $grp"; echo "group: $grp"; else grp=; fi
 }
 
+# generated_paths <commit>: the paths the commit's CLAUDE.md or AGENTS.md marks *generated files*,
+# one per line: the first backticked token of each ;-separated entry, trailing slashes dropped
+generated_paths() {
+  local f line
+  for f in CLAUDE.md AGENTS.md; do
+    line=$(git show "$1:$f" 2>/dev/null | grep -m1 '^- \*\*Generated files:\*\*')
+    [ -z "$line" ] || break
+  done
+  [ -n "$line" ] || return 0
+  awk '{
+    n = split($0, part, ";")
+    for (i = 1; i <= n; i++)
+      if (match(part[i], /`[^`]+`/)) {
+        p = substr(part[i], RSTART + 1, RLENGTH - 2)
+        sub(/\/+$/, "", p)
+        if (p != "") print p
+      }
+  }' <<<"$line"
+}
+# setting_text <commit> <label>: the text of the *<label>* setting's bullet in the commit's
+# CLAUDE.md or AGENTS.md, its continuation lines joined into one line, without the label; empty
+# when neither file has it
+setting_text() {
+  local f text
+  for f in CLAUDE.md AGENTS.md; do
+    text=$(git show "$1:$f" 2>/dev/null | awk -v name="$2" '
+      index($0, "- **" name) == 1 &&
+        (substr($0, length("- **" name) + 1, 1) == ":" || substr($0, length("- **" name) + 2, 1) == ":") {
+        on = 1; sub(/^- \*\*[^*]+:?\*\*:?[ \t]*/, ""); printf "%s", $0; next }
+      on && /^[ \t]/ { sub(/^[ \t]+/, ""); printf " %s", $0; next }
+      on { exit }')
+    [ -z "$text" ] || { printf '%s\n' "$text"; return 0; }
+  done
+}
+# is_generated <path>: is it one of the generated paths, or under one?
+is_generated() {
+  local g
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    [ "$1" = "$g" ] && return 0
+    case $1 in "$g"/*) return 0;; esac
+  done < "$tmpd/generated"
+  return 1
+}
+# mask <file>: hide credentials in place: the password in a URL such as https://user:pass@host,
+# and tokens with a known prefix (GitHub, GitLab, Slack, AWS, npm, Stripe live, Anthropic and
+# OpenAI keys), keeping the prefix so the reader still knows what it was
+mask() {
+  sed -E \
+    -e 's#([[:alpha:]][[:alnum:]+.-]*://)[^/@[:space:]]+@#\1***@#g' \
+    -e 's#(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}#\1***#g' \
+    -e 's#(glpat-)[A-Za-z0-9_-]{20,}#\1***#g' \
+    -e 's#(xox[abprs]-)[A-Za-z0-9-]{10,}#\1***#g' \
+    -e 's#(AKIA)[A-Z0-9]{16}#\1***#g' \
+    -e 's#(npm_)[A-Za-z0-9]{36}#\1***#g' \
+    -e 's#((sk|rk)_live_)[A-Za-z0-9]{20,}#\1***#g' \
+    -e 's#(^|[^A-Za-z0-9])(sk-(ant-|proj-)?)[A-Za-z0-9_-]{20,}#\1\2***#g' \
+    "$1" > "$1.masked" &&
+    mv "$1.masked" "$1" || die "could not mask credentials in $1"
+}
+
 cmd=${1:-}; shift 2>/dev/null
 case $cmd in
 uptodate)
@@ -441,6 +519,73 @@ decisions)
   [ "$dfp" = "$sfp" ] ||
     die "PR $P's Spec changed since its Decisions comment (decided spec $dfp, now $sfp), which cancels its merge on ready; ask the owner again"
   echo "merge on ready holds: PR $P's Spec is as decided (spec $sfp); merge on ready$ft"
+  ;;
+pack)
+  [ $# -ge 1 ] && [ $# -le 2 ] || usage "pack needs a PR number and, at most, the last reviewed head"
+  P=$1 last= rebased=
+  default_branch
+  fetch
+  base=$(git merge-base HEAD "origin/$db") || die "HEAD and origin/$db share no commit; nothing written"
+  head=$(git rev-parse HEAD 2>"$errf") || die "could not read HEAD: $(why)"
+  if [ $# -eq 2 ]; then
+    last=$(git rev-parse --verify -q --end-of-options "$2^{commit}") ||
+      die "the last head '$2' does not resolve to a commit; nothing written"
+  fi
+  git diff --numstat --no-ext-diff --no-renames "$base" "$head" > "$tmpd/numstat" 2>"$errf" ||
+    die "could not diff $base..$head: $(why)"
+  generated_paths "$head" > "$tmpd/generated"
+  check=$(setting_text "$head" Check)
+  lf=0 la=0 ld=0 gf=0 ga=0 gd=0 list=
+  while IFS=$'\t' read -r a d p; do
+    [ "$a" != - ] || { a=0; d=0; }
+    if is_generated "$p"; then
+      gf=$((gf + 1)) ga=$((ga + a)) gd=$((gd + d)); mark=" (generated)"
+    else
+      lf=$((lf + 1)) la=$((la + a)) ld=$((ld + d)); mark=
+    fi
+    list+="+$a -$d $p$mark"$'\n'
+  done < "$tmpd/numstat"
+  if [ $((la + ld)) -le 300 ]; then tier=light; else tier=full; fi
+  rules=
+  for f in CLAUDE.md AGENTS.md CODING_STANDARDS.md CONTRIBUTING.md GLOSSARY.md; do
+    git cat-file -e "$head:$f" 2>/dev/null && rules+="${rules:+, }$f"
+  done
+  dirty=$(git status --porcelain)
+  mkdir "$tmpd/pack"
+  git diff --function-context --no-ext-diff "$base" "$head" > "$tmpd/pack/diff.patch" 2>"$errf" ||
+    die "could not write the diff $base..$head: $(why)"
+  mask "$tmpd/pack/diff.patch"
+  if [ -n "$last" ]; then
+    git diff --function-context --no-ext-diff "$last" "$head" > "$tmpd/pack/delta.patch" 2>"$errf" ||
+      die "could not write the delta $last..$head: $(why)"
+    mask "$tmpd/pack/delta.patch"
+    git merge-base --is-ancestor "$last" "$head" || rebased=1
+  fi
+  {
+    echo "# Review pack: PR #$P"
+    echo
+    echo "Pinned commits: read these files instead of the worktree's history."
+    echo "base: $base"
+    echo "head: $head"
+    [ -z "$last" ] || echo "last reviewed: $last"
+    echo
+    echo "hand-written: $lf files, +$la -$ld"
+    echo "generated: $gf files, +$ga -$gd"
+    echo "tier by size: $tier (about 300 lines or fewer is light; the project's review tiers setting decides)"
+    [ -z "$check" ] || printf 'check: %s\n' "$check"
+    echo
+    echo "files changed:"
+    printf '%s' "$list"
+    [ -z "$rules" ] || echo "rule files: $rules"
+    echo "diff.patch: $base..$head, function context"
+    [ -z "$last" ] || echo "delta.patch: $last..$head, function context"
+    [ -z "$rebased" ] || echo "note: the branch was rebased since the last review, so delta.patch also shows the new base's changes"
+    [ -z "$dirty" ] || echo "note: the worktree has uncommitted changes, which are not in this pack"
+  } > "$tmpd/pack/README.md"
+  mask "$tmpd/pack/README.md"
+  packd=$(mktemp -d "${TMPDIR:-/tmp}/relay-pack.XXXXXX") || die "cannot make a temporary directory"
+  mv "$tmpd/pack"/* "$packd"/ || { rm -rf "$packd"; die "could not move the pack into place"; }
+  echo "$packd"
   ;;
 landed)
   group "$@"
