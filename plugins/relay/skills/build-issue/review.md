@@ -53,11 +53,11 @@ files* setting names keeps its hash, before and after your runs.
 
 ## Time limits
 
-Run every command under a time limit: `timeout 300 <command>`, or 900 seconds for a test run.
-Where `timeout` is not installed, use `gtimeout` if there is one, else
-`perl -e 'alarm shift; exec @ARGV' 300 <command>`. Never wait in a loop on a condition: run the
-command once, under its limit. A run that hits the limit is reported unchecked, with the command
-that settles it, and the review goes on.
+Run every command under the *review time limit* setting (default: 300 seconds a command, 900 for a
+test run): `timeout 300 <command>`. Where `timeout` is not installed, use `gtimeout` if there is
+one, else `perl -e 'alarm shift; exec @ARGV' 300 <command>`. Never wait in a loop on a condition:
+run the command once, under its limit. A run that hits the limit is reported unchecked, with the
+command that settles it, and the review goes on.
 
 ## Report
 

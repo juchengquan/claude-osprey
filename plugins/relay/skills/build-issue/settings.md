@@ -34,6 +34,7 @@ the repository root.
 | **Second reviewer** | no | When a full build gets two reviewers | Default in second-reviewer.md: more than 400 changed lines or more than 10 files |
 | **Max parallel builds** | no | How many builds may run at once | Default 2 |
 | **Mutation time limit** | no | How long a builder spends on one review fix round's mutation checks (the first build checks every guard, unlimited) | Builders (brief.md); default 20 minutes |
+| **Review time limit** | no | How long one reviewer command may run | Reviewers (review.md); default 300 seconds a command, 900 for a test run |
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run when the condition holds: one that needs no judgement of the code starts as its own agent beside the reviewer, the rest by the reviewer |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
@@ -72,6 +73,7 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 - **Second reviewer:** when <condition>
 - **Max parallel builds:** <N>
 - **Mutation time limit:** <minutes> minutes
+- **Review time limit:** <seconds> a command, <seconds> a test run
 - **Guarded files:** `<path>` <sha256, first 16 hex>
 - **CI wait:** <minutes> minutes
 - **Approval label:** `ready-for-agent`
