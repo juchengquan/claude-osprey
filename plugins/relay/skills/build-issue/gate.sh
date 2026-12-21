@@ -70,13 +70,15 @@
 #                                   where HEAD left origin/<default branch>, head is HEAD, and
 #                                   <last head> is resolved as a commit; when one does not resolve
 #                                   it writes nothing and fails. diff.patch is base..head with
-#                                   function context, delta.patch is <last head>..head; URLs with
-#                                   credentials are masked. README.md names the three commits,
-#                                   each changed file, the size in files and added/removed lines
-#                                   (the hand-written ones apart from the *generated files*
-#                                   setting, read from the head's CLAUDE.md or AGENTS.md), the
-#                                   tier that size suggests, and the rule files. The folder is in
-#                                   the session's temporary directory, never in the worktree.
+#                                   function context, delta.patch is <last head>..head; the
+#                                   credentials in URLs and tokens with a known prefix are
+#                                   masked. README.md names the three commits, each changed file,
+#                                   the size in files and added/removed lines (the hand-written
+#                                   ones apart from the *generated files* setting, read from the
+#                                   head's CLAUDE.md or AGENTS.md), the tier that size suggests,
+#                                   the *check* setting from the same file, and the rule files.
+#                                   The folder is in the session's temporary directory, never in
+#                                   the worktree.
 #   gate.sh landed <P>:<N> ...      a group of at most three merges, each PR P with its issue N:
 #                                   which landed (MERGED, its merge commit on the default branch),
 #                                   in landing order; which left the group; the group's text
@@ -310,6 +312,19 @@ generated_paths() {
       }
   }' <<<"$line"
 }
+# setting_text <commit> <label>: the text of the *<label>* setting's bullet in the commit's
+# CLAUDE.md or AGENTS.md, its continuation lines joined into one line, without the label; empty
+# when neither file has it
+setting_text() {
+  local f text
+  for f in CLAUDE.md AGENTS.md; do
+    text=$(git show "$1:$f" 2>/dev/null | awk -v label="**$2:**" '
+      index($0, "- " label) == 1 { on = 1; sub(/^- \*\*[^*]+:?\*\*:?[ \t]*/, ""); printf "%s", $0; next }
+      on && /^[ \t]/ { sub(/^[ \t]+/, ""); printf " %s", $0; next }
+      on { exit }')
+    [ -z "$text" ] || { printf '%s\n' "$text"; return 0; }
+  done
+}
 # is_generated <path>: is it one of the generated paths, or under one?
 is_generated() {
   local g
@@ -320,9 +335,20 @@ is_generated() {
   done < "$tmpd/generated"
   return 1
 }
-# mask <file>: hide the password in a URL such as https://user:pass@host, in place
+# mask <file>: hide credentials in place: the password in a URL such as https://user:pass@host,
+# and tokens with a known prefix (GitHub, GitLab, Slack, AWS, npm, Stripe live, Anthropic and
+# OpenAI keys), keeping the prefix so the reader still knows what it was
 mask() {
-  sed -E 's#([[:alpha:]][[:alnum:]+.-]*://)[^/@[:space:]]+@#\1***@#g' "$1" > "$1.masked" &&
+  sed -E \
+    -e 's#([[:alpha:]][[:alnum:]+.-]*://)[^/@[:space:]]+@#\1***@#g' \
+    -e 's#(github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}#\1***#g' \
+    -e 's#(glpat-)[A-Za-z0-9_-]{20,}#\1***#g' \
+    -e 's#(xox[abprs]-)[A-Za-z0-9-]{10,}#\1***#g' \
+    -e 's#(AKIA)[A-Z0-9]{16}#\1***#g' \
+    -e 's#(npm_)[A-Za-z0-9]{36}#\1***#g' \
+    -e 's#((sk|rk)_live_)[A-Za-z0-9]{20,}#\1***#g' \
+    -e 's#(^|[^A-Za-z0-9])(sk-(ant-|proj-)?)[A-Za-z0-9_-]{20,}#\1\2***#g' \
+    "$1" > "$1.masked" &&
     mv "$1.masked" "$1" || die "could not mask credentials in $1"
 }
 
@@ -505,6 +531,7 @@ pack)
   git diff --numstat "$base" "$head" > "$tmpd/numstat" 2>"$errf" ||
     die "could not diff $base..$head: $(why)"
   generated_paths "$head" > "$tmpd/generated"
+  check=$(setting_text "$head" Check)
   lf=0 la=0 ld=0 gf=0 ga=0 gd=0 list=
   while IFS=$'\t' read -r a d p; do
     [ "$a" != - ] || { a=0; d=0; }
@@ -541,6 +568,7 @@ pack)
     echo "hand-written: $lf files, +$la -$ld"
     echo "generated: $gf files, +$ga -$gd"
     echo "tier by size: $tier (about 300 lines or fewer is light; the project's review tiers setting decides)"
+    [ -z "$check" ] || echo "check: $check"
     echo
     echo "files changed:"
     printf '%s' "$list"

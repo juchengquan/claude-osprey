@@ -569,6 +569,8 @@ cat > "$T/pack/CLAUDE.md" <<'EOF'
 
 ## Building issues
 
+- **Check:** make check: lint, types
+  and tests
 - **Generated files:** `web/dist` via `make ui`; `api/openapi.json` via `make openapi`
 EOF
 git -C "$T/pack" add CLAUDE.md
@@ -577,7 +579,7 @@ git -C "$T/pack" push -q origin main
 pbase=$(git -C "$T/pack" rev-parse HEAD)
 git -C "$T/pack" checkout -q -b pack
 mkdir -p "$T/pack/src" "$T/pack/web/dist"
-printf 'https://user:pass@example.com/x\n' > "$T/pack/src/app.sh"
+printf 'https://user:pass@example.com/x\nghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsk-ant-api03-bbbbbbbbbbbbbbbbbbbb\nAKIAIOSFODNN7EXAMPLE\ndisk-usage-abcdefghijklmnopqrstuv\n' > "$T/pack/src/app.sh"
 printf 'a\nb\n' > "$T/pack/src/more.sh"
 printf 'one\ntwo\nthree\n' > "$T/pack/web/dist/out.js"
 git -C "$T/pack" add -A && git -C "$T/pack" commit -qm "add code"
@@ -593,17 +595,22 @@ PACK=$(tail -1 <<<"$out")
 expect "pack: the folder last, with README.md and diff.patch, nothing written in the worktree" 0 "relay-pack\.[A-Za-z0-9]+$" \
   'one_line' 'test -f "$PACK/README.md"' 'test -f "$PACK/diff.patch"' 'test ! -e "$PACK/delta.patch"' \
   '[ -z "$(git -C "$T/pack" status --porcelain)" ]'
-expect "pack: README names the pinned commits, the size with generated files apart, the tier" 0 "relay-pack" \
+expect "pack: README names the pinned commits, the size with generated files apart, the tier, the check" 0 "relay-pack" \
   'grep -qx "base: $pbase" "$PACK/README.md"' \
   'grep -qx "head: $phead" "$PACK/README.md"' \
   '! grep -q "last reviewed" "$PACK/README.md"' \
-  'grep -qx "hand-written: 2 files, +3 -0" "$PACK/README.md"' \
+  'grep -qx "hand-written: 2 files, +7 -0" "$PACK/README.md"' \
   'grep -qx "generated: 1 files, +3 -0" "$PACK/README.md"' \
   'grep -q "^tier by size: light" "$PACK/README.md"' \
+  'grep -qx "check: make check: lint, types and tests" "$PACK/README.md"' \
   'grep -qx "+3 -0 web/dist/out.js (generated)" "$PACK/README.md"' \
   'grep -qx "rule files: CLAUDE.md" "$PACK/README.md"'
-expect "pack: a URL with credentials is masked in diff.patch" 0 "relay-pack" \
-  '! grep -q "user:pass" "$PACK/diff.patch"' 'grep -qF "https://***@example.com/x" "$PACK/diff.patch"'
+expect "pack: credentials and known token prefixes are masked, a token-like word is not" 0 "relay-pack" \
+  '! grep -q "user:pass" "$PACK/diff.patch"' 'grep -qF "https://***@example.com/x" "$PACK/diff.patch"' \
+  '! grep -q "ghp_aaaaaaaa" "$PACK/diff.patch"' 'grep -qF "ghp_***" "$PACK/diff.patch"' \
+  '! grep -q "sk-ant-api03-bbbb" "$PACK/diff.patch"' 'grep -qF "sk-ant-***" "$PACK/diff.patch"' \
+  '! grep -q "AKIAIOSFODNN7EXAMPLE" "$PACK/diff.patch"' 'grep -qF "AKIA***" "$PACK/diff.patch"' \
+  'grep -qF "disk-usage-abcdefghijklmnopqrstuv" "$PACK/diff.patch"'
 rm -rf "$PACK"
 runp 7 "$pmid"
 PACK=$(tail -1 <<<"$out")

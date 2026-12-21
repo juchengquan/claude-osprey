@@ -172,9 +172,11 @@ counts as delivered only once a report handles it.
    delta.patch on a re-review. A review extra that needs no judgement of the code (settings.md
    **Review extras**) starts as its own agent in the same message as the reviewer, not after it.
 
-   Record each reviewer's agent id. On a re-review, resume the reviewer with SendMessage, giving
-   the new head and the delta: it checks its earlier findings first, then reviews the delta. When
-   the resume fails, start a fresh reviewer on review.md and the pack instead.
+   Record each reviewer's agent id, one `<part> <id>` line (1 for the reviewer, 2 for the second)
+   in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it. On a
+   re-review, resume the reviewer with SendMessage, giving the new head and the delta: it checks
+   its earlier findings first, then reviews the delta. When the resume fails, start a fresh
+   reviewer on review.md and the pack instead, and replace its line with the new id.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines or more than 10 files changed, measured

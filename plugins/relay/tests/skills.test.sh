@@ -2,8 +2,8 @@
 # Checks the relay skills' text against itself, without a model: every relative link
 # resolves, every gate.sh subcommand named in the docs is one gate.sh defines and every
 # one it defines is named somewhere, each SKILL.md's frontmatter names its directory with
-# a description, and every reference file is reachable from a SKILL.md. Reads only;
-# changes nothing.
+# a description, settings.md's table and template name the same settings, and every
+# reference file is reachable from a SKILL.md. Reads only; changes nothing.
 #
 # usage: plugins/relay/tests/skills.test.sh
 set -u
@@ -57,6 +57,28 @@ while IFS= read -r f; do
   [ "$name" = "$d" ] || fail "$d/SKILL.md: name is '$name', not '$d'"
   [ -n "$desc" ] || fail "$d/SKILL.md: no description in its frontmatter"
 done <<<"$md"
+
+echo "settings"
+settings_md="$skills/build-issue/settings.md"
+# The lines of one "## <heading>" section, up to the next "## " heading outside a fence
+# (the template holds a whole "## Building issues" section of its own).
+section() {
+  awk -v h="## $1" '
+    !on && index($0, h) == 1 { on = 1; next }
+    on && /^[ \t]*(```|~~~)/ { fence = !fence; print; next }
+    on && !fence && /^## / { exit }
+    on { print }' "$settings_md"
+}
+table=$(section "The settings" | sed -n 's/^| \*\*\([^*]*\)\*\* |.*$/\1/p' | sort)
+template=$(section "Template" | sed -n 's/^- \*\*\([^*]*\):\*\*.*$/\1/p' | sort)
+while IFS= read -r s; do
+  [ -n "$s" ] || continue
+  grep -qxF "$s" <<<"$template" || fail "settings.md: the table has '$s', the template does not"
+done <<<"$table"
+while IFS= read -r s; do
+  [ -n "$s" ] || continue
+  grep -qxF "$s" <<<"$table" || fail "settings.md: the template has '$s', the table does not"
+done <<<"$template"
 
 echo "reachable"
 seen=$'\n'
