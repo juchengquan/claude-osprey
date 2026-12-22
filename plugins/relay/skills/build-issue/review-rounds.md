@@ -17,6 +17,9 @@ decision to the owner), and before a re-review starts.
   reviewers, on top of the builder's push: [second-reviewer.md](second-reviewer.md)), never while the
   builder is working on the branch.
 
+A generated file changes only through the *generated files* setting's command, in this session's
+fixes too.
+
 What happens once the fixes are pushed, and when the review is clean, is in SKILL.md section 5,
 item 1.
 

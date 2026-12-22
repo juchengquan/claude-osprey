@@ -71,7 +71,8 @@ done <<<"$md"
 echo "size"
 # After a compaction Claude Code keeps the first 20,000 characters of a skill: the line naming its
 # directory, the body, then its arguments. What is over is cut from the end. The limit leaves about
-# 2,000 for the two around the body. Bytes, because a character count depends on the locale.
+# 2,000 for the two around the body. Bytes, because a character count depends on the locale;
+# a body with no final newline counts as one byte more.
 limit=18000
 while IFS= read -r f; do
   [ "$(basename "$f")" = SKILL.md ] || continue

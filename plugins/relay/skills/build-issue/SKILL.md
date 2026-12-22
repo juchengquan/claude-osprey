@@ -111,7 +111,7 @@ what was found.
 change the plan), **one that needs what the hard rules do not allow, or one too big for one PR**,
 read [phases.md](phases.md): it is built in two phases, or split.
 
-**Parallel builds.** Before starting a build while another is under way, read
+**Parallel builds.** Before starting a second build, or any build while a PR is open, read
 [parallel.md](parallel.md): which builds may run together, and how many.
 
 ## 3. The worktree
@@ -166,8 +166,8 @@ counts as delivered only once a report handles it.
    Before it starts, write the review pack from the worktree (`<skill dir>/gate.sh pack P [last
    head]`) and give the reviewer the folder it prints: README.md first, then diff.patch, and
    delta.patch on a re-review. A review extra that needs no judgement of the code (settings.md
-   **Review extras**) starts as its own agent in the same message, and the reviewer is told to leave
-   it out.
+   **Review extras**) starts as its own agent in the same message as the reviewer, who is told to
+   leave it out.
 
    Record each reviewer's agent id, one `<part> <id>` line (1 for the reviewer, 2 for the second)
    in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it.
@@ -189,6 +189,7 @@ counts as delivered only once a report handles it.
    pushed:
    - **A full build's round found a must-fix finding:** the reviewer reviews the new head, given
      the last reviewed head: the earlier findings and what changed since, not the whole PR again.
+     Start it as [review-rounds.md](review-rounds.md) **The next round** says.
    - **Nothing or only nits were found, or the build is light** (its one round is done): the review
      is clean. The head carrying this session's fixes is the **clean head**: the *check* and the
      merge rest on it, in either tier; the ready report lists those fix commits under **Checked**.
