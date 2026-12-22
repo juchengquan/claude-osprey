@@ -55,10 +55,11 @@ first red.
 
 **How it goes.** Take the commits that landed on the default branch from the start through the
 target (`git rev-list --first-parent --reverse <start>..<target>`), whoever merged them, leaving out
-docs-only ones ([docs-only.md](docs-only.md)). Check each one the search reaches by sections 1 and 2.
-- At a deploy, halve the range: check the middle commit; green moves the start up to it, red moves
-  the end down to it; stop when a red commit comes straight after a green one.
-- After a group, go forward and check every commit.
+docs-only ones ([docs-only.md](docs-only.md)).
+- At a deploy, halve the range: check the middle commit by sections 1 and 2; green moves the start up
+  to it, red moves the end down to it; stop when a red commit comes straight after a green one.
+- After a group, go forward and run the check (section 2) on every commit, the pre-group head
+  included, whatever records they have.
 
 A commit that fails is itself re-run once before it counts red. One that did not run stops the
 search: the confirmed red stands with no first red named, and that commit is reported as not run.
@@ -71,25 +72,44 @@ culprit when two merges are needed to fail; the owner decides what to revert.
 
 1. **Deploy nothing**, and report to the owner: what failed, the first red commit and its PR by title
    and number, or why none was named, and each run's log.
-2. **Record it** where a first red commit was named and is the merge of a PR with a relay issue
-   (`gh api repos/{owner}/{repo}/commits/<sha>/pulls` names the PR; for a PR with no issue, N is the
-   PR): `<skill dir>/gate.sh record red <first red> "<what>" <its log> <first red> <P>:<N>`.
-   Otherwise the report is the only record.
+2. **Record it**, so that every session sees it. The *red merge* is the first red commit, or the
+   target where none was named; P is its PR and N that PR's issue (section 5 says how to find them):
+   `<skill dir>/gate.sh record red <red merge> "<what>" <its log> <first red, or -> <P>:<N>`. Where the
+   red merge is not a PR's merge, nothing can hold the record: tell the owner that other sessions
+   will not see the hold.
 3. **Prepare the fix** where a first red commit was named and the code or its tests are at fault: a
    PR with no issue ([spec.md](spec.md)), its worktree cut from the default branch's tip, without
    asking the owner first whether to open it. The spec's open questions, the gate and the owner's
    "merge" are as for any such PR. Where the failure is the machine or a flaky test, say so and
    prepare no fix; where no first red was named, ask the owner what to do next.
-4. **Hold the other merges.** Until the default branch is green again, merge only the fix, or what
-   the owner says to merge knowing of the red. Merge the fix from a head that holds the default
-   branch's tip, rebased and re-checked if the branch moved: the merged tree is then the one its
-   check passed on, and that is the green that ends the hold. With no fix, a green check at the tip
-   ends it.
-5. **The fix's merge deploys nothing.** The owner says "deploy" again.
+4. **Hold the other merges** while the recorded red is not cleared (section 5): merge only the fix,
+   or what the owner says to merge knowing of the red.
+5. **Merge the fix from a head that holds the default branch's tip**, rebased and re-checked first if
+   the branch moved, even where `gate.sh uptodate` asks for no rebase. The merged tree is then the
+   one its check passed on: its merge commit is green, and clears the red.
+6. **The fix's merge deploys nothing.** The owner says "deploy" again.
 
-**Clearing the record.** When a later check is green at a commit containing a recorded red, record it
-on that issue, with the red merge's own commit, PR and issue:
-`<skill dir>/gate.sh record superseding <red merge> <green commit> <record> <log> <red commit> <P>:<N>`.
-At a deploy, look for one with
-`gh issue list --state all --search '"checks fails at" in:comments' --json number,title` and read
-each one's latest `build-issue:` comment: only a latest line that is still red needs it.
+## 5. A recorded red: finding and clearing it
+
+Only in a project with a *deploy* setting. The reds that matter are among the commits landed since the
+last deploy: a deploy went out only on a green commit, which clears whatever it contains.
+
+**Find it.** After fetching, list those commits, and for each its PR, that PR's issue (the N of its
+`Closes #N`; the PR itself where it closes none) and the issue's comments:
+
+```sh
+git rev-list --first-parent "$(git -C <deploy tree> rev-parse HEAD)..origin/<default branch>"
+gh api "repos/{owner}/{repo}/commits/<sha>/pulls" --jq '.[] | "\(.number) \(.merge_commit_sha)"'
+gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments" --jq '.[].body'
+```
+
+The commit's PR is the one whose merge commit it is; a commit with none is passed over. A red is
+recorded, and not cleared, where the latest comment beginning `build-issue:` says `checks fails`. Do
+not use GitHub's text search for this: it misses comments.
+
+**Clear it** once a commit that contains it is green: the fix's merge commit (section 4, item 5), or a
+tip found green at a deploy, by a record or by a run, before that deploy moves the tree. With P and N
+as recorded:
+`<skill dir>/gate.sh record superseding <red merge> <green commit> <record> <log> <red merge> <P>:<N>`,
+where `<green commit>` is the commit on the default branch, and `<record>` and `<log>` are those of
+the check that passed on its tree.

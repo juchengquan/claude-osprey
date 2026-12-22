@@ -70,9 +70,9 @@ the top of gate.sh):
 
 ## 3. Stacked or conflicting PRs
 
-A stacked PR is never merged back to back: it is rebased and re-gated on the rebased
-head, that check is its evidence as a PR, and where groups apply (section 2) it is a group of its
-own. It merges on the owner's word for its base only when the owner said so for it too ("merge the stack"),
+A stacked PR is never merged back to back: it is rebased and re-gated on the rebased head, that
+check is its evidence as a PR, and where groups apply (section 2) it is a group of its own. It
+merges on the owner's word for its base only when the owner said so for it too ("merge the stack"),
 its rebase had no conflicts, and its gate passed again with nothing found, nits included; its new
 head becomes its ready commit. Otherwise report it ready again and wait.
 

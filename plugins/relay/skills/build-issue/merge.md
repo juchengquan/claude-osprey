@@ -32,13 +32,16 @@ All of these hold, or nothing is merged and the owner hears which one failed:
 - the PR's head is the ready commit, it is not a draft, and it reads `MERGEABLE` and `CLEAN`
   (`gate.sh merge`, below, checks these before merging);
 - where the PR has CI, `gh pr checks P` passes;
-- no confirmed red is holding merges ([main-check.md](main-check.md)), or this PR is its fix, or the
-  owner said to merge it knowing of the red.
+- where the project has a *deploy* setting, no recorded red is waiting to be cleared, looked up as
+  [main-check.md](main-check.md) section 5 says; or this PR is its fix, or the owner said to merge it
+  knowing of the red.
 
 A head that moved since the ready report means the PR changed after it was checked: it goes back
 through the gate and is reported ready again, and the owner says "merge" again. The default branch
 moving is not, by itself, a reason to re-check: the head is the same, and the PR is rebased and
-re-checked only under the gate's item 2 (SKILL.md section 5).
+re-checked only under the gate's item 2 (SKILL.md section 5). The one exception is the fix for a red
+found at a deploy: it merges only from a head that holds the default branch's tip (main-check.md
+section 4). Rebased for that, it is a moved head like any other, and waits for "merge" again.
 
 With several PRs named by one owner instruction, merge them back to back, in the order given, rather
 than holding each for another check: every merge moves the default branch, and re-checking each PR
@@ -58,4 +61,5 @@ the worktree still has it checked out.
 ## 3. After
 
 Follow [after-merge.md](after-merge.md): record the merge on the issue, clean up, check the default
-branch only where the project has no *deploy* setting, and rebase the PRs stacked on it.
+branch only where the project has no *deploy* setting, and rebase the PRs stacked on it. When the PR
+was the fix for a recorded red, clear that red (main-check.md section 5).
