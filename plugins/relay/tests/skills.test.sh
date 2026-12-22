@@ -2,8 +2,9 @@
 # Checks the relay skills' text against itself, without a model: every relative link
 # resolves, every gate.sh subcommand named in the docs is one gate.sh defines and every
 # one it defines is named somewhere, each SKILL.md's frontmatter names its directory with
-# a description, settings.md's table and template name the same settings, and every
-# reference file is reachable from a SKILL.md. Reads only; changes nothing.
+# a description, each SKILL.md is short enough to survive a compaction, settings.md's table
+# and template name the same settings, and every reference file is reachable from a
+# SKILL.md. Reads only; changes nothing.
 #
 # usage: plugins/relay/tests/skills.test.sh
 set -u
@@ -65,6 +66,20 @@ while IFS= read -r f; do
     block && /^[^ \t]/ { exit }' <<<"$fm")
   [ "$name" = "$d" ] || fail "$d/SKILL.md: name is '$name', not '$d'"
   [ -n "$desc" ] || fail "$d/SKILL.md: no description in its frontmatter"
+done <<<"$md"
+
+echo "size"
+# After a compaction Claude Code keeps the first 20,000 characters of a skill: the line naming its
+# directory, the body, then its arguments. What is over is cut from the end. The limit leaves about
+# 2,000 for the two around the body. Bytes, because a character count depends on the locale;
+# a body with no final newline counts as one byte more.
+limit=18000
+while IFS= read -r f; do
+  [ "$(basename "$f")" = SKILL.md ] || continue
+  size=$(awk 'n >= 2 { print } /^---$/ { n++ }' "$f" | wc -c | tr -d ' ')
+  [ "$size" -gt 0 ] || fail "$(basename "$(dirname "$f")")/SKILL.md: its body measured empty"
+  [ "$size" -le "$limit" ] ||
+    fail "$(basename "$(dirname "$f")")/SKILL.md: its body is $size bytes, over $limit; move what only some runs need into a file beside it"
 done <<<"$md"
 
 echo "settings"

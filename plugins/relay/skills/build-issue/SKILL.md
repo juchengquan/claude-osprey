@@ -58,10 +58,10 @@ merge #N, full tier too"): add `merge-on-ready-full-tier` instead. After approva
 edited: decisions taken later go on the issue as comments, and an edited body needs approving again.
 
 **New scope.** More asked for while a PR is in flight is a new request, built as its own PR: stacked
-on the PR in flight where it depends on it (its worktree cut from that PR's branch and its PR based
-on it; [after-merge.md](after-merge.md) section 3 rebases it when that one merges), else from the
-default branch. It goes in the PR in flight only when the owner's words say "this PR" or "same PR";
-it is then a decision taken later, recorded as above. Either way, tell the owner which you are doing.
+on the PR in flight where it depends on it ([parallel.md](parallel.md) **Stacked builds**), else
+from the default branch. It goes in the PR in flight only when the owner's words say "this PR" or
+"same PR"; it is then a decision taken later, recorded as above. Either way, tell the owner which
+you are doing.
 
 A build that starts without the owner's word in this conversation (taking over a build, or "build
 the approved ones") reads [resume.md](resume.md) **Approval** first.
@@ -111,13 +111,8 @@ what was found.
 change the plan), **one that needs what the hard rules do not allow, or one too big for one PR**,
 read [phases.md](phases.md): it is built in two phases, or split.
 
-**Parallel builds.** Two issues can run in parallel when they touch different files: before starting
-a second builder, compare the files each will touch, and the files of every open PR
-(`gh pr diff P --name-only`). A sweeping rename or move runs alone, or as a pure-rename commit first
-so a later rebase stays mechanical. At most the *max parallel builds* setting run at once
-(default 2), builders and reviewers counted per build. A build holds its slot until its gate check
-on its own head is green, or until it stops, fails or merges; a further approved issue waits its
-turn, and the owner is told.
+**Parallel builds.** Before starting a second build, or any build while a PR is open, read
+[parallel.md](parallel.md): which builds may run together, and how many.
 
 ## 3. The worktree
 
@@ -152,12 +147,11 @@ counts as delivered only once a report handles it.
 
 ## 5. The gate, before "ready"
 
-1. **Review, by tier.** Each build is **light** or **full**, set when it starts by the *review tiers*
-   setting (default: light is a change in one area of about 300 lines or fewer that reaches no hard
-   rule, *heavy area*, stored data or security). Size counts hand-written lines: `git diff --numstat`
-   over paths not under the *generated files* setting, as [second-reviewer.md](second-reviewer.md)
-   **Counting** does. A generated file changes only through its command, and a large generated
-   change is background work (section 2) whatever the tier. It is raised to full when its review
+1. **Review, by tier.** Each build is **light** or **full**, set when it starts by the *review
+   tiers* setting (default: light is a change in one area of about 300 lines or fewer that reaches
+   no hard rule, *heavy area*, stored data or security). Size counts hand-written lines: `git diff
+   --numstat` over paths not under the *generated files* setting, as
+   [second-reviewer.md](second-reviewer.md) **Counting** does. It is raised to full when its review
    finds a must-fix finding this session cannot fix itself. **Light:** one focused review round.
    **Full:** up to two rounds, then the owner. A trivial PR (no new file, about 100 lines or fewer,
    no decision the issue had not made) that a builder agent built may skip review, unless the
@@ -172,15 +166,12 @@ counts as delivered only once a report handles it.
    Before it starts, write the review pack from the worktree (`<skill dir>/gate.sh pack P [last
    head]`) and give the reviewer the folder it prints: README.md first, then diff.patch, and
    delta.patch on a re-review. A review extra that needs no judgement of the code (settings.md
-   **Review extras**) starts as its own agent in the same message as the reviewer, not after it;
-   the reviewer is told which extras it runs and leaves them out.
+   **Review extras**) starts as its own agent in the same message as the reviewer, who is told to
+   leave it out.
 
    Record each reviewer's agent id, one `<part> <id>` line (1 for the reviewer, 2 for the second)
-   in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it. On a
-   re-review, resume the reviewer with SendMessage, giving the new head and the new pack folder
-   (its delta.patch): it checks its earlier findings first, then reviews the delta. When the
-   resume fails, start a fresh reviewer on review.md and the pack instead, and replace its line
-   with the new id.
+   in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it. Start any
+   re-review as [review-rounds.md](review-rounds.md) **The next round** says.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines or more than 10 files changed, measured
@@ -192,23 +183,8 @@ counts as delivered only once a report handles it.
    it. The reviewer marks each finding **must fix**, **nit (fails safe)** or **nit**.
    - A finding that is a decision (behaviour the issue does not define) goes to the owner at once;
      neither this session nor the builder settles it.
-   - Nits and *small* must-fix findings (a few lines in one place, no new test) this session fixes
-     itself, in either tier; nits never start another round.
-   - A **nit (fails safe)** ([review.md](review.md) **Report**) this session fixes itself too,
-     whatever its size. A fix in code gets a test seen failing without it, and the *check* on the
-     clean head covers both (item 3); the ready report lists each such fix and its test under
-     **Checked**, and also under **Decisions to confirm** when it is more than *small* or loosens a
-     guard or refusal. Like every nit, it never starts a round, and it never counts toward the
-     two-round cap.
-   - The rest go to whoever built it; this session commits its own fixes first (in a round with two
-     reviewers, on top of the builder's push: [second-reviewer.md](second-reviewer.md)), never while
-     the builder is working on the branch. When the next round is already due (a full build's first
-     round found a must-fix finding, or the owner said a further round goes on) and runs with one
-     reviewer, the builder agent may start it: send it the findings, the round's number and the
-     re-review's inputs, and tell it to start that round ([brief.md](brief.md) **Review fix
-     rounds**). Its reviewer's report comes back here unchanged; a builder that ends
-     `re-review due` instead has this session start the round at once. A round with two reviewers
-     ([second-reviewer.md](second-reviewer.md)) always starts here.
+   - Before anything is fixed, an answered decision included, read
+     [review-rounds.md](review-rounds.md): who fixes what. Nits never start another round.
 
    Once the round's fixes pass the *quick check* setting (the *check* where there is none) and are
    pushed:
@@ -221,18 +197,17 @@ counts as delivered only once a report handles it.
    When a full build's second round finds a must-fix finding, tell the owner before a third round,
    whoever fixes it and whether or not it is fixed yet; they decide whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands, and the green run on it is the
-   evidence: a default branch that moved since is no reason to rebase or re-run (two PRs that each
-   pass alone but clash together are caught by the default branch's check, at the next deploy or, with
-   no *deploy* setting, after the merges: [main-check.md](main-check.md)). GitHub's `CLEAN` means
-   only that the texts do not conflict. Rebase only when `<skill dir>/gate.sh uptodate P [seam ...]`,
-   run from the worktree, exits 3 and prints why: GitHub reports a conflict, or the default branch's
-   new commits touch a file the PR touches or a shared test seam you name (the project's *check*
-   runner, its heavy-run queue, shared fixtures, test helpers, config). Exit 0 is no rebase; exit 1
-   is a failure to find out, never a reason to rebase: fix what it names and ask again. Rebase onto
-   `origin/<default branch>` under after-merge.md section 3's rules and push with
-   `--force-with-lease`; item 3 then confirms the check on the new head again. The fix for a red found
-   at a deploy is the exception: it is rebased whenever the default branch moved (main-check.md
-   section 4).
+   evidence: a default branch that moved since is no reason to rebase or re-run (a clash between PRs
+   that each pass alone is caught by the default branch's check, [main-check.md](main-check.md)).
+   GitHub's `CLEAN` means only that the texts do not conflict. Rebase only when
+   `<skill dir>/gate.sh uptodate P [seam ...]`, run from the worktree, exits 3 and prints why:
+   GitHub reports a conflict, or the default branch's new commits touch a file the PR touches or a
+   shared test seam you name (the project's *check* runner, its heavy-run queue, shared fixtures,
+   test helpers, config). Exit 0 is no rebase; exit 1 is a failure to find out, never a reason to
+   rebase: fix what it names and ask again. Rebase and push as [after-merge.md](after-merge.md)
+   section 3 says; item 3 then confirms the check on the new head again. The fix for a red found at
+   a deploy is the exception: it is rebased whenever the default branch moved (main-check.md section
+   4).
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
    must have passed on exactly this head. A builder's "passes" is a claim until you have confirmed
    it; run the tests the diff reaches either way.
@@ -247,8 +222,7 @@ counts as delivered only once a report handles it.
      need no run.
 
    When the default branch moves during this run or after it, item 2 decides whether the head is
-   rebased and re-checked; when it is not, the green run on this head is the evidence for the merge.
-   Carry what you saw into the ready comment (item 5).
+   rebased and re-checked. Carry what you saw into the ready comment (item 5).
 4. **CI.** When `gh pr checks N` lists checks, wait on `gh pr checks N --watch` for at most the
    *CI wait* setting (default 30 minutes). A failing check is a failed check (section 6); "no checks
    reported" means there is no CI to wait for.
@@ -261,13 +235,12 @@ counts as delivered only once a report handles it.
    - **What it does**
    - **Checked**: each check, who ran it, and its evidence; the review rounds and what each found
    - **Size:** +A −D lines, N files (from `gh pr view P --json additions,deletions,changedFiles`);
-     when a *generated files* path changed, the same figures again without those paths, so the
-     hand-written size reads plain;
-     when two reviewers ran, also `Review: two reviewers in parallel (light/full, round N)`, N being
-     the last round reviewed (or `rounds 1–2` when more than one round ran with two reviewers)
+     when a *generated files* path changed, the same figures again without those paths; when two
+     reviewers ran, also the line [second-reviewer.md](second-reviewer.md) **The report** gives
    - **Decisions to confirm**: what the builder chose that the issue did not say, anything a
-     reviewer reported it left unchecked, and each fails-safe fix item 1 lists there. The owner answers these before "merge"; an answer that
-     changes one sends the PR back to be rebuilt and gated.
+     reviewer reported it left unchecked, and each fails-safe fix review-rounds.md lists there. The
+     owner answers these before "merge"; an answer that changes one sends the PR back to be rebuilt
+     and gated.
    - **Look at yourself**: only when the PR reaches a *heavy area*, a migration, live data, or a
      *must change together* area: the one thing worth the owner's own eyes, and where it is
    - **You'll notice live**
