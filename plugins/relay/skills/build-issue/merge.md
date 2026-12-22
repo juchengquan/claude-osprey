@@ -61,5 +61,4 @@ the worktree still has it checked out.
 ## 3. After
 
 Follow [after-merge.md](after-merge.md): record the merge on the issue, clean up, check the default
-branch only where the project has no *deploy* setting, and rebase the PRs stacked on it. When the PR
-was the fix for a recorded red, clear that red (main-check.md section 5).
+branch only where the project has no *deploy* setting, and rebase the PRs stacked on it.
