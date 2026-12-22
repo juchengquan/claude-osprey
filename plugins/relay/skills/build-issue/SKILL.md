@@ -5,12 +5,14 @@ description: "Build an approved GitHub issue into a merge-ready PR, and merge it
 
 # Build an issue
 
-The owner approves an issue; it comes back as a PR ready to merge as it stands, and merges when
-the owner says so. Three things are the owner's alone: approving what is built, saying "merge"
-(after the ready report, or with the approval), and every deploy. This session is the orchestrator:
-it hands the work to builders and a reviewer, checks what comes back, reports, and merges on the
-owner's word; builders and reviewers never merge. The promise: what reaches the owner as "ready"
-has passed the whole gate, review included, on exactly the head commit that will merge.
+The owner approves an issue; it comes back as a PR ready to merge as it stands, and merges when the
+owner says so. Three things are the owner's alone: approving what is built, saying "merge" (after
+the ready report, or with the approval), and every deploy. One PR starts without that approval: the
+fix for a red found at a deploy ([main-check.md](main-check.md) section 4), which still merges only
+on their word. This session is the orchestrator: it hands the work to builders and a reviewer,
+checks what comes back, reports, and merges on the owner's word; builders and reviewers never merge.
+The promise: what reaches the owner as "ready" has passed the whole gate, review included, on
+exactly the head commit that will merge.
 
 The files beside this one are part of the skill; `<skill dir>` below is the directory this file was
 loaded from.
@@ -220,15 +222,17 @@ counts as delivered only once a report handles it.
    whoever fixes it and whether or not it is fixed yet; they decide whether it goes on (section 6).
 2. **Up to date.** A head that passed item 3 merges as it stands, and the green run on it is the
    evidence: a default branch that moved since is no reason to rebase or re-run (two PRs that each
-   pass alone but clash together are caught by the group check, [after-merge.md](after-merge.md)
-   section 2). GitHub's `CLEAN` means only that the texts do not conflict. Rebase only when
-   `<skill dir>/gate.sh uptodate P [seam ...]`, run from the worktree, exits 3 and prints why:
-   GitHub reports a conflict, or the default branch's new commits touch a file the PR touches or a
-   shared test seam you name (the project's *check* runner, its heavy-run queue, shared fixtures,
-   test helpers, config). Exit 0 is no rebase; exit 1 is a failure to find out, never a reason to
-   rebase: fix what it names and ask again. Rebase onto `origin/<default branch>` under
-   after-merge.md section 3's rules and push with `--force-with-lease`; item 3 then confirms the
-   check on the new head again.
+   pass alone but clash together are caught by the default branch's check, at the next deploy or, with
+   no *deploy* setting, after the merges: [main-check.md](main-check.md)). GitHub's `CLEAN` means
+   only that the texts do not conflict. Rebase only when `<skill dir>/gate.sh uptodate P [seam ...]`,
+   run from the worktree, exits 3 and prints why: GitHub reports a conflict, or the default branch's
+   new commits touch a file the PR touches or a shared test seam you name (the project's *check*
+   runner, its heavy-run queue, shared fixtures, test helpers, config). Exit 0 is no rebase; exit 1
+   is a failure to find out, never a reason to rebase: fix what it names and ask again. Rebase onto
+   `origin/<default branch>` under after-merge.md section 3's rules and push with
+   `--force-with-lease`; item 3 then confirms the check on the new head again. The fix for a red found
+   at a deploy is the exception: it is rebased whenever the default branch moved (main-check.md
+   section 4).
 3. **Confirm the check on the pushed head.** The *check* setting and every *extra test* setting
    must have passed on exactly this head. A builder's "passes" is a claim until you have confirmed
    it; run the tests the diff reaches either way.

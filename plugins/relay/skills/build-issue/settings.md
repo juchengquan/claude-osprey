@@ -18,8 +18,8 @@ the repository root.
 
 | Setting | Required | What it holds | Who uses it, default |
 | :- | :- | :- | :- |
-| **Check** | yes | The one command that must pass: lint, types, tests | On the PR's clean head (brief.md, SKILL.md section 5), and on the default branch after each group of merges (after-merge.md section 2) |
-| **Check records** | no | The command that answers whether a commit's tree has a green full run, such as `bun run selftest/check-record.ts <full sha>`, and where the records live: exit 0 prints the log path, and stderr names the matched commit when a commit with the same tree answered | The gate reads a record naming the head; the default-branch check asks it first (after-merge.md section 2) |
+| **Check** | yes | The one command that must pass: lint, types, tests | On the PR's clean head (brief.md, SKILL.md section 5), and on the default branch: once before a deploy (deploy.md step 1), or, with no *deploy* setting, after each group of merges (after-merge.md section 2) |
+| **Check records** | no | The command that answers whether a commit's tree has a green full run, such as `bun run selftest/check-record.ts <full sha>`, and where the records live: exit 0 prints the log path, and stderr names the matched commit when a commit with the same tree answered | The gate reads a record naming the head; the default-branch check asks it first (main-check.md section 1) |
 | **Quick check** | no | A fast command that type-checks and runs only the tests a change can reach | Builders, and this session after its own review fixes; the *check* stands in where there is none |
 | **Heavy checks** | no | A wrapper every *check*, *quick check* and *extra test* run goes through, such as a machine-wide queue: `bun run check:queue "<label>"` | Prefixed to each such run by builders, reviewers and the gate; without one, they run directly |
 | **Extra tests** | no | Commands outside the check, each with how many runs in a row must pass (for a suite known to flake) | Run with the check, the stated number of times |
@@ -38,7 +38,7 @@ the repository root.
 | **Guarded files** | no | Files no build may change, each with the first 16 hex digits of its sha256 | Checked by builders, reviewers and this session before and after their runs, and after each deploy |
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run when the condition holds: one that needs no judgement of the code starts as its own agent beside the reviewer, the rest by the reviewer |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
-| **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Only on "deploy and check"; without it there is nothing to deploy |
+| **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Only on "deploy and check"; without it there is nothing to deploy, and the default branch is checked after each group of merges instead of before a deploy |
 | **Approval label** | no | The label that marks an issue approved for building | Default `ready-for-agent` (the name the `triage` skill uses) |
 | **Issue template** | no | The headings an issue in this project has, or a path to a template | `file-issue` writes to it; default its own template |
 | **Sign-off** | no | Lines that end every commit message and PR body | Appended as given |

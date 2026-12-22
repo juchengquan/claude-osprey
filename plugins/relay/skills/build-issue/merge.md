@@ -19,7 +19,7 @@ waiting, only if all of these hold:
 - its head is still the ready comment's commit.
 
 Then check and merge it as sections 1 and 2 do, follow [after-merge.md](after-merge.md) with that
-merge as a group of its own, and send the report closing with the line
+merge on its own (a group of its own, where groups apply), and send the report closing with the line
 `Merged on your word with the approval ("<their words>") as <merge commit>` in place of "merges
 when you say merge". Otherwise it waits for "merge" as usual, and the report says which condition
 failed. No deploy follows either way.
@@ -31,17 +31,22 @@ All of these hold, or nothing is merged and the owner hears which one failed:
 - the report's **Decisions to confirm** are answered, or it had none;
 - the PR's head is the ready commit, it is not a draft, and it reads `MERGEABLE` and `CLEAN`
   (`gate.sh merge`, below, checks these before merging);
-- where the PR has CI, `gh pr checks P` passes.
+- where the PR has CI, `gh pr checks P` passes;
+- where the project has a *deploy* setting, no recorded red is waiting to be cleared, looked up as
+  [main-check.md](main-check.md) section 5 says; or this PR is its fix, or the owner said to merge it
+  knowing of the red.
 
 A head that moved since the ready report means the PR changed after it was checked: it goes back
 through the gate and is reported ready again, and the owner says "merge" again. The default branch
 moving is not, by itself, a reason to re-check: the head is the same, and the PR is rebased and
-re-checked only under the gate's item 2 (SKILL.md section 5).
+re-checked only under the gate's item 2 (SKILL.md section 5). The one exception is the fix for a red
+found at a deploy: it merges only from a head that holds the default branch's tip (main-check.md
+section 4). Rebased for that, it is a moved head like any other, and waits for "merge" again.
 
-With several PRs named by one owner instruction, merge them back to back in the groups
-[after-merge.md](after-merge.md) section 2 defines, rather than holding each for another check:
-every merge moves the default branch, and re-checking each PR for that alone is what makes a queue
-of small PRs crawl.
+With several PRs named by one owner instruction, merge them back to back, in the order given, rather
+than holding each for another check: every merge moves the default branch, and re-checking each PR
+for that alone is what makes a queue of small PRs crawl. In a project with no *deploy* setting they
+go in the groups [after-merge.md](after-merge.md) section 2 defines.
 
 ## 2. Merge
 
@@ -56,4 +61,4 @@ the worktree still has it checked out.
 ## 3. After
 
 Follow [after-merge.md](after-merge.md): record the merge on the issue, clean up, check the default
-branch, and rebase the PRs stacked on it.
+branch only where the project has no *deploy* setting, and rebase the PRs stacked on it.

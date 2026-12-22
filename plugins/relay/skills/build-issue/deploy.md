@@ -7,9 +7,15 @@ the owner there is nothing to run.
    default branch's tip and accept a green record or a run this session made that names it. Where
    the tip has none, find the nearest commit at or below it that has one; a tip whose difference
    from it is docs-only is exempt ([docs-only.md](docs-only.md)). When no passing check covers the
-   tip, run the *check* at the tip first, in a scratch worktree at exactly that commit (the
-   *worktree setup* setting there, never a *protected path*), through *Heavy checks* where set.
-   Without all this, deploy nothing and say which head lacks a check.
+   tip, check it first, at exactly that commit, as [main-check.md](main-check.md) says. This is the
+   one check of what landed together, since merges are not checked as they land.
+   - **Green**, on the first run or its one re-run: go on.
+   - **Not run:** deploy nothing, and say which head lacks a check.
+   - **Red twice:** deploy nothing; find the first red commit and prepare the fix (main-check.md
+     sections 3 and 4).
+
+   However the tip was found green, clear any recorded red it contains before going on
+   (main-check.md section 5).
 2. **Deploy the head read above, exactly.** Fast-forward the deploy tree to that commit — green,
    docs-exempt, or just checked — never to whatever the remote holds by then. The deploy command
    deploys the tree as it stands: it does not fetch, pull or reset it; where it must update the

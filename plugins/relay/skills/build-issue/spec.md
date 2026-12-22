@@ -1,8 +1,9 @@
 # A PR with no issue
 
-Reached when the owner asks for a change as a PR directly, with no issue. The draft PR stands in
-for the issue: its spec is what is built and reviewed against, and the owner's answers on it are
-the recorded decisions. Wherever the rest of the skill names issue N, use the PR's number.
+Reached when the owner asks for a change as a PR directly, with no issue, or for the fix after a red
+found at a deploy ([main-check.md](main-check.md) section 4). The draft PR stands in for the issue:
+its spec is what is built and reviewed against, and the owner's answers on it are the recorded
+decisions. Wherever the rest of the skill names issue N, use the PR's number.
 
 1. **Open the draft PR** before anything is built: make the build's worktree (section 3), commit
    nothing but an empty commit (`git commit --allow-empty -m "<title>"`), push it, and
