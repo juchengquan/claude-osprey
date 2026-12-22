@@ -55,7 +55,7 @@ you                         the agent (orchestrator)                subagents
                             confirms the check, waits on CI, ready
 reads the report       ◄──  what it does, what was checked, decisions to confirm
 "merge"                ──►  merges exactly the commit it reported, cleans up
-"deploy and check"     ──►  deploys, shows the checks
+"deploy and check"     ──►  tests main once, deploys it, shows the checks
 ```
 
 - **`file-issue`**: say "file an issue for …" and the agent reads the code, asks you what only you
@@ -75,7 +75,11 @@ reads the report       ◄──  what it does, what was checked, decisions to c
   for a change as a PR with no issue and the agent first posts a short spec on a draft PR, with its
   open questions and a recommendation for each, and builds once you answer (at once when there are
   none). **"What's in
-  flight?"** lists each build; **"deploy and check"** deploys and shows the checks.
+  flight?"** lists each build; **"deploy and check"** tests the default branch once, where that
+  commit has not passed already, deploys exactly that commit and shows the checks. If the test fails
+  twice, nothing is deployed: the agent finds the first commit that fails, tells you, and prepares a
+  fix PR where the code is at fault. A project with no deploy setting has its default branch tested
+  after merges instead.
 
 The issue's `build-issue:` comments are the record of each build, so a fresh session can pick up
 where another stopped. Builders and reviewers never merge or deploy.
