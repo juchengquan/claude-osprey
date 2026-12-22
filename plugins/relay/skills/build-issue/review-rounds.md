@@ -1,7 +1,7 @@
 # A round's findings, and the next round
 
-Read when a review round has a finding that is not a decision (SKILL.md section 5, item 1 sends a
-decision to the owner), and before a re-review starts.
+Read before anything a review round found is fixed, and before a re-review starts. A finding that is
+a decision goes to the owner first (SKILL.md section 5, item 1).
 
 ## Who fixes what
 

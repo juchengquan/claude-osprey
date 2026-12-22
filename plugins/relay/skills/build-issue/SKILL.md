@@ -170,7 +170,8 @@ counts as delivered only once a report handles it.
    leave it out.
 
    Record each reviewer's agent id, one `<part> <id>` line (1 for the reviewer, 2 for the second)
-   in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it.
+   in `$(git rev-parse --git-dir)/relay-reviewers`, so a compacted session still has it. Start any
+   re-review as [review-rounds.md](review-rounds.md) **The next round** says.
 
    **Second reviewer.** A full build gets two reviewers when the *second reviewer* setting's
    condition holds; by default, more than 400 changed lines or more than 10 files changed, measured
@@ -182,14 +183,13 @@ counts as delivered only once a report handles it.
    it. The reviewer marks each finding **must fix**, **nit (fails safe)** or **nit**.
    - A finding that is a decision (behaviour the issue does not define) goes to the owner at once;
      neither this session nor the builder settles it.
-   - For every other finding, read [review-rounds.md](review-rounds.md) before anything is fixed: who
-     fixes what, and how a re-review starts. Nits never start another round.
+   - Before anything is fixed, an answered decision included, read
+     [review-rounds.md](review-rounds.md): who fixes what. Nits never start another round.
 
    Once the round's fixes pass the *quick check* setting (the *check* where there is none) and are
    pushed:
    - **A full build's round found a must-fix finding:** the reviewer reviews the new head, given
      the last reviewed head: the earlier findings and what changed since, not the whole PR again.
-     Start it as [review-rounds.md](review-rounds.md) **The next round** says.
    - **Nothing or only nits were found, or the build is light** (its one round is done): the review
      is clean. The head carrying this session's fixes is the **clean head**: the *check* and the
      merge rest on it, in either tier; the ready report lists those fix commits under **Checked**.
