@@ -76,17 +76,22 @@ culprit when two merges are needed to fail; the owner decides what to revert.
    target where none was named; P is its PR and N that PR's issue (section 5 says how to find them):
    `<skill dir>/gate.sh record red <red merge> "<what>" <its log> <first red, or -> <P>:<N>`. Where the
    red merge is not a PR's merge, nothing can hold the record: tell the owner that other sessions
-   will not see the hold.
+   will not see the hold. With no first red named, `<what>` also says `first red not found`: the
+   record sits on the PR whose merge was tested, which is not blamed for it.
 3. **Prepare the fix** where a first red commit was named and the code or its tests are at fault: a
    PR with no issue ([spec.md](spec.md)), its worktree cut from the default branch's tip, without
-   asking the owner first whether to open it. The spec's open questions, the gate and the owner's
-   "merge" are as for any such PR. Where the failure is the machine or a flaky test, say so and
-   prepare no fix; where no first red was named, ask the owner what to do next.
+   asking the owner first whether to open it. Its `Spec` comment names the red merge's commit, P and
+   N: that is what marks a PR as the fix for a recorded red. The spec's open questions, the gate and
+   the owner's "merge" are as for any such PR. Where the failure is the machine or a flaky test, say
+   so and prepare no fix; where no first red was named, ask the owner what to do next.
 4. **Hold the other merges** while the recorded red is not cleared (section 5): merge only the fix,
    or what the owner says to merge knowing of the red.
 5. **Merge the fix from a head that holds the default branch's tip**, rebased and re-checked first if
    the branch moved, even where `gate.sh uptodate` asks for no rebase. The merged tree is then the
-   one its check passed on: its merge commit is green, and clears the red.
+   one its check passed on: its merge commit is green, and clears the red. The red is cleared only
+   when both hold: the *check* passed on the merged head (a green record, or a run that names it),
+   and the merge commit's tree is that head's (`git diff --quiet <head> <merge commit>`). Otherwise,
+   as when the owner merged it before its check, the red stands until a check is green.
 6. **The fix's merge deploys nothing.** The owner says "deploy" again.
 
 ## 5. A recorded red: finding and clearing it
@@ -95,17 +100,21 @@ Only in a project with a *deploy* setting. The reds that matter are among the co
 last deploy: a deploy went out only on a green commit, which clears whatever it contains.
 
 **Find it.** After fetching, list those commits, and for each its PR, that PR's issue (the N of its
-`Closes #N`; the PR itself where it closes none) and the issue's comments:
+`Closes #N`; the PR itself where it closes none) and the issue's latest check result:
 
 ```sh
 git rev-list --first-parent "$(git -C <deploy tree> rev-parse HEAD)..origin/<default branch>"
 gh api "repos/{owner}/{repo}/commits/<sha>/pulls" --jq '.[] | "\(.number) \(.merge_commit_sha)"'
-gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments" --jq '.[].body'
+gh api --paginate "repos/{owner}/{repo}/issues/<N>/comments" --jq '.[]
+  | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) | .body
+  | select(test("^build-issue: merged .*main at [0-9a-f]{40} checks (ok|fails)")) | split("\n")[0]' |
+  tail -1
 ```
 
 The commit's PR is the one whose merge commit it is; a commit with none is passed over. A red is
-recorded, and not cleared, where the latest comment beginning `build-issue:` says `checks fails`. Do
-not use GitHub's text search for this: it misses comments.
+recorded, and not cleared, where the line printed says `checks fails`. Only check results from the
+repository's own side count: a stranger's comment, or a later one about another stage, neither lifts
+a hold nor makes one. Do not use GitHub's text search for this: it misses comments.
 
 **Clear it** once a commit that contains it is green: the fix's merge commit (section 4, item 5), or a
 tip found green at a deploy, by a record or by a run, before that deploy moves the tree. With P and N

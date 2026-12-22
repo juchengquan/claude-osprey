@@ -33,10 +33,8 @@ prints the local branch's old tip, which the rebase of any PR stacked on it need
 - **With a *deploy* setting: none here.** What landed together is checked once, at the next deploy
   ([deploy.md](deploy.md) step 1). Ask for no check record, start no check and no scratch worktree,
   and form no groups: the merges one instruction names have no limit of three. When the PR was the fix
-  for a recorded red, whoever merged it, clear that red ([main-check.md](main-check.md) section 5) if
-  its merged head held the default branch's tip (the merge commit's tree is the head's:
-  `git diff --quiet <head> <merge commit>`); if not, the red stands until a check is green. Go on to
-  section 3.
+  for a recorded red, whoever merged it, clear that red where [main-check.md](main-check.md)
+  section 4, item 5 allows. Go on to section 3.
 - **With no *deploy* setting:** check it after each group of merges, as the rest of this section says.
 
 **Groups** (no *deploy* setting). The default branch is checked once per group of merges. A *group*
