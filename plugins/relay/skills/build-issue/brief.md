@@ -16,9 +16,10 @@ The project's hard rules come first, exactly as you were given them. These hold 
 Scratch files go inside the worktree, deleted before committing, or in your session's own temporary
 directory; never a shared `/tmp`, where another build's files sit beside yours.
 
-Clean a scratch folder up with literal paths, or guard the variable: `rm -rf "${T:?}/mut"`, never
-`rm -rf $T/mut`. Claude Code asks before a removal it can't check in advance, even in bypass mode,
-and that prompt blocks the build.
+Clean a scratch folder up with literal paths, or guard every variable in the path:
+`rm -rf "${T:?}/mut"`, never `rm -rf $T/mut`. Where the same command builds the variable from another
+variable or `$(pwd)`, use the literal path: a guard doesn't clear the check. Claude Code asks before a
+removal it can't check in advance, even in bypass mode, and that prompt blocks the build.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
 before you report. Other builds share this machine: never load it on purpose.
