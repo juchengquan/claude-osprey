@@ -617,8 +617,8 @@ expect "started with <where>: paths after two slashes, stars, a bar, a flag and 
 run "$T/repo" record red "$M7" "ENOENT: $R/$HOME/x, $R$HOME/y, $R//z" "$R/$HOME/7.log" - 7:166
 expect "record red: home joined onto the repository, in prose and as a path" 0 "commented on issue 166" \
   '[ "$(last 166)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks fails — ENOENT: ~/x, ~/y, z (log ~/7.log)" ]'
-run "$T/repo" record not-run "$M7" "${encoded}2--r, feat/my$encoded and docs${HOME}2/x" 7:167
-expect "record not-run: a longer name than home's, on its own or in a path, and one inside a word, stay" 0 "commented on issue 167" 'posted 167 "${encoded}2--r, feat/my$encoded and docs${HOME}2/x"'
+run "$T/repo" record not-run "$M7" "${encoded}2--r, feat/my$encoded and a/docs${HOME}2/x" 7:167
+expect "record not-run: a longer name than home's, on its own or in a path, and one inside a word, stay" 0 "commented on issue 167" 'posted 167 "${encoded}2--r, feat/my$encoded and a/docs${HOME}2/x"'
 mkdir -p "$STUB/issue/168"; echo b > "$STUB/issue/168/body"; w="/tmp/spec.md looks right, full tier too, use src/a.ts"
 run "$T/wt" approve 168 ready-for-agent d "$w"
 expect "approve: words that start with a temporary path are kept" 0 "commented on issue 168" '[[ "$(last 168)" == *"(\"spec.md looks right, full tier too, use src/a.ts\"); body "* ]]'
