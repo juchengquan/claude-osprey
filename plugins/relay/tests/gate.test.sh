@@ -640,6 +640,16 @@ awkfail 1; run "$T/wt" started 165 review here;               expect "started, t
 awkfail 2; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the log cannot be shortened: refused" 1 "$cannot" "no_comment 165"
 awkfail 3; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the comment cannot be shortened: refused, not called recorded" 1 "$cannot" "no_comment 165"
 awkfail 4; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, posting cannot shorten: refused" 1 "$cannot" "no_comment 165"
+ln -s "$T/repo" "$T/spa ce r"; link="$T/spa ce r"
+run "$T/repo" record not-run "$M7" "ENOENT $link//$HOME/x.json, see $T/a.ts and /tmp/a b/c.log" 7:172
+expect "record not-run: home joined onto a path with spaces; a temporary path with spaces" 0 "commented on issue 172" 'posted 172 "ENOENT ../spa ce r/~/x.json, see ../a.ts and a b/c.log"'
+rm "$link"
+mkdir -p "$T/realhome-x/zedq" "$T/home-link"; ln -s "$T/realhome-x/zedq" "$T/home-link/me"
+usr=$(cd "$T" && pwd -P); enc=$(LC_ALL=C tr -c 'A-Za-z0-9\n' - <<<"$usr/realhome-x/zedq")
+run "$T/repo" record not-run "$M7" "see $enc--r/f.md" 7:173
+expect "record not-run: a project directory named by the resolved home is not touched (not this home)" 0 "commented on issue 173" 'posted 173 "see $enc--r/f.md"'
+HOME="$T/home-link/me" bash -c '"$0" record not-run "$1" "see $2--r/f.md and $3/home-link/me/x" 7:174' "$GATE" "$M7" "$enc" "$T" >/dev/null 2>&1; rc=$?
+expect "record not-run: with home reached through a link, a directory named by the resolved home goes" 0 '' '[[ "$(last 174)" == *"see ~--r/f.md and ~/x"* ]]'
 awkfail 5; run "$T/repo" record green "$B" a.json a.log 8:170 9:171
 expect "record, the second comment cannot be shortened: says what was already recorded" 1 "$cannot.*already recorded on issue 170" "no_comment 171" '[ "$(comments 170 | grep -c .)" = 1 ]'
 awkok

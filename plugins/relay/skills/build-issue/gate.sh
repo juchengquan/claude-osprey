@@ -219,11 +219,15 @@ short() {
     for r in "$home" "$real" "${real#/private}"; do
       case $r in /?*) rules+="home"$'\t'"$r"$'\n'"home"$'\t'"/System/Volumes/Data$r"$'\n';; esac
     done
-    # home as Claude Code writes it into a directory name: /Users/me is -Users-me. One like -root is
-    # an ordinary word, so it counts only after a slash
-    name=$(LC_ALL=C tr -c 'A-Za-z0-9\n' - <<<"$home")
-    case $home in /*/*) ;; *) name=/$name;; esac
-    rules+="name"$'\t'"$name"$'\n'
+    # home as Claude Code writes it into a directory name: /Users/me is -Users-me, for each spelling
+    # of home (its links followed too, which a project directory is named by). One like -root is an
+    # ordinary word, so it counts only after a slash
+    for r in "$home" "$real"; do
+      [ -n "$r" ] || continue
+      name=$(LC_ALL=C tr -c 'A-Za-z0-9\n' - <<<"$r")
+      case $r in /*/*) ;; *) name=/$name;; esac
+      rules+="name"$'\t'"$name"$'\n'
+    done
   done
   if common=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$common" ] && common=$(cd "$common" 2>/dev/null && pwd -P); then
     root=${common%/*}
@@ -269,7 +273,7 @@ short() {
       out = ""
       while (homes != "" && match(s, homes)) {
         p = RSTART; n = RLENGTH; a = substr(s, p + n, 1); out = out substr(s, 1, p - 1)
-        out = out (a !~ /[A-Za-z0-9_-]/ && tail(out) ~ /\// ? "/~" : substr(s, p, n))
+        out = out (a !~ /[A-Za-z0-9_-]/ && tail(out) != "" && tail(out) !~ /^-+[A-Za-z][A-Za-z0-9-]*$/ ? "/~" : substr(s, p, n))
         s = substr(s, p + n)
       }
       return out s
