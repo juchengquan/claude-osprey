@@ -603,14 +603,27 @@ posted() { [ "$(last "$1")" = "build-issue: merged in PR #7 as $M7; main check a
 run "$T/repo" record not-run "$M7" "cc -I$HOME/inc -L$R/lib, $encoded--r and $encoded/x, ${HOME}2/x, /System/Volumes/Data$HOME/d, ${HOME%/*}//me/e" 7:158
 expect "record not-run: home after a flag, as a name on its own, doubled slashes, the data volume; not a longer name" 0 "commented on issue 158" \
   'posted 158 "cc -I~/inc -Llib, ~--r and ~/x, ../h/me2/x, ~/d, ~/e"'
-run "$T/repo" record not-run "$M7" "https://a.b/tmp/x, sha $M7, é — a/b, \"/tmp/a b/c.log\", 100%" 7:159
-expect "record not-run: a URL, a sha, UTF-8 and a relative path stay; a quoted temporary path goes whole" 0 "commented on issue 159" \
-  'posted 159 "https://a.b/tmp/x, sha $M7, é — a/b, \"c.log\", 100%"'
+run "$T/repo" record not-run "$M7" "https://a.b/tmp/x, sha $M7, é — a/b, \"/tmp/a.log\", 100%, https://tmp/x/y, https://h$R/z" 7:159
+expect "record not-run: a URL, a sha, UTF-8 and a relative path stay; a temporary path in quotes goes" 0 "commented on issue 159" \
+  'posted 159 "https://a.b/tmp/x, sha $M7, é — a/b, \"a.log\", 100%, https://tmp/x/y, https://h$R/z"'
 ( unset HOME; cd "$T/repo" && "$GATE" record not-run "$M7" "in $realhome/x" 7:161 > /dev/null 2>&1 ); rc=$? out=
 expect "record not-run: home found with HOME unset" 0 "" 'posted 161 "in ~/x"'
 run "$T/wt" started 162 review "log '/srv/bob/a b.log', log=/srv/bob/x.log (/srv/bob/y.log) at:/srv/z.log [/srv/w.log] \`/srv/v.log\` file:///srv/u.log https://a.b/c"
 expect "started with <where>: paths in quotes, brackets, after = and :" 0 "commented on issue 162" \
   '[[ "$(last 162)" == *"; output log '"'"'a b.log'"'"', log=x.log (y.log) at:z.log [w.log] \`v.log\` file:u.log https://a.b/c" ]]'
+run "$T/wt" started 162 review "a //srv/bob/a.log **/srv/bob/b.log** c|/srv/bob/c.log -o/srv/bob/d.log “/srv/bob/e.log” src/*/f and b/c"
+expect "started with <where>: paths after two slashes, stars, a bar, a flag and a curly quote" 0 "commented on issue 162" \
+  '[[ "$(last 162)" == *"; output a a.log **b.log** c|c.log -od.log “e.log” src/*/f and b/c" ]]'
+run "$T/repo" record red "$M7" "ENOENT: $R/$HOME/x, $R$HOME/y, $R//z" "$R/$HOME/7.log" - 7:166
+expect "record red: home joined onto the repository, in prose and as a path" 0 "commented on issue 166" \
+  '[ "$(last 166)" = "build-issue: merged in PR #7 as $M7; main at $M7 checks fails — ENOENT: ~/x, ~/y, z (log ~/7.log)" ]'
+run "$T/repo" record not-run "$M7" "${encoded}2--r, feat/my$encoded and docs${HOME}2/x" 7:167
+expect "record not-run: a longer name than home's, on its own or in a path, and one inside a word, stay" 0 "commented on issue 167" 'posted 167 "${encoded}2--r, feat/my$encoded and docs${HOME}2/x"'
+mkdir -p "$STUB/issue/168"; echo b > "$STUB/issue/168/body"; w="/tmp/spec.md looks right, full tier too, use src/a.ts"
+run "$T/wt" approve 168 ready-for-agent d "$w"
+expect "approve: words that start with a temporary path are kept" 0 "commented on issue 168" '[[ "$(last 168)" == *"(\"spec.md looks right, full tier too, use src/a.ts\"); body "* ]]'
+spec 169; run "$T/wt" decide 169 d "" "$w" merge-on-ready-full-tier
+run "$T/wt" decisions 169; expect "decide: such words still hold as merge on ready, full tier too" 0 "^merge on ready holds: PR 169's .*, full tier too$"
 run "$T/repo" claim 154 feat/w "/tmp/a b/wt"
 expect "claim: a temporary worktree with a space: its name" 0 "commented on issue 154" '[ "$(last 154)" = "build-issue: building on feat/w in wt" ]'
 fakehome=$HOME; export HOME=$beside
@@ -627,12 +640,15 @@ awkfail 1; run "$T/wt" started 165 review here;               expect "started, t
 awkfail 2; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the log cannot be shortened: refused" 1 "$cannot" "no_comment 165"
 awkfail 3; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the comment cannot be shortened: refused, not called recorded" 1 "$cannot" "no_comment 165"
 awkfail 4; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, posting cannot shorten: refused" 1 "$cannot" "no_comment 165"
+awkfail 5; run "$T/repo" record green "$B" a.json a.log 8:170 9:171
+expect "record, the second comment cannot be shortened: says what was already recorded" 1 "$cannot.*already recorded on issue 170" "no_comment 171" '[ "$(comments 170 | grep -c .)" = 1 ]'
 awkok
 run "$T/wt" started 157 check; full=$(tail -1 <<<"$out"); echo ok > "$full"
 root=$(cd "$T/wt" && cd "$(git rev-parse --git-common-dir)/.." && pwd -P)
 expect "started: from another worktree, the short location leads to the log" 0 "commented on issue 157" \
   '[ "$(cat "$root/$(last 157 | sed "s/.*; output //")")" = ok ]' '[ "${full#/}" != "$full" ]'
-expect "no comment gate.sh posted holds a home, repository or temporary directory" 0 "" \
+rm "$STUB/comments/159" "$STUB/comments/167"   # these keep such text on purpose
+expect "no other comment gate.sh posted holds a home, repository or temporary directory" 0 "" \
   '! grep -lF -e "$HOME" -e "$realhome" -e "$beside" -e "$T" -e "$encoded" "$STUB"/comments/*'
 export HOME=$realhome
 failgh "issue comment" 1

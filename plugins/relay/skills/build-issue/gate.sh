@@ -208,7 +208,7 @@ rebase() { echo "rebase: $*"; exit 3; }
 #   words  a few words that may name paths: each path in it starting with / becomes its file name. One
 #          with spaces has to be quoted, or its end reads as more words
 #   path   one path, spaces and all: still starting with /, it becomes its file name
-# Where a match is in doubt it is replaced: odd text is better than a username. Callers use shorten.
+# Where home may be meant it is replaced: odd text is better than a username. Callers use shorten.
 short() {
   local common root home real rules= r name
   # home as HOME says and as the password database does, each also with its links followed
@@ -246,27 +246,49 @@ short() {
       }
       return o
     }
-    # the length of the path s starts with, after the character q: to the closing quote, or the word
+    # the length of the path s starts with: all of s when it is one path; to the closing quote when q
+    # is one; else to the end of the word
     function len(s, q) {
       if (mode == "path") return length(s)
       if (q ~ /["\047`]/ && index(s, q)) return index(s, q) - 1
-      return match(s, /[] \t"\047`),;<>}]/) ? RSTART - 1 : length(s)
+      return match(s, /[] \t"\047`),;<>}|]/) ? RSTART - 1 : length(s)
     }
-    # each <from> in s, replaced as its kind says. A directory straight under / (/root, /app), and a
-    # temporary one, is replaced only where a path starts: src/tmp/a is another path
-    function swap(s, kind, from,   r, out, solo, b, a, n, p) {
-      r = re(from); out = ""; solo = (kind == "temp" || from ~ /^\/[^\/]*\/?$/) && kind != "name"
+    # what o ends with since the last space, quote, bracket, or one of , ; < > = | :
+    function tail(o) {
+      o = substr(o, length(o) > 300 ? length(o) - 299 : 1)
+      return match(o, /[^] \t"\047`(),;<>{}=|:[]*$/) ? substr(o, RSTART) : ""
+    }
+    # does a path start after o? Not inside a word, unless it is a flag (-I/usr), nor, for t starting
+    # with two slashes, after the colon of a URL
+    function starts(o, t) {
+      if (o ~ /:$/ && o !~ /file:$/ && substr(t, 1, 2) == "//") return 0
+      return tail(o) == "" || o !~ /[A-Za-z0-9_.~\/-]$/ || tail(o) ~ /^-+[A-Za-z][A-Za-z0-9-]*$/
+    }
+    # home joined onto another path (/a/b//Users/me/x), which the rules for that path would split
+    function joined(s,   out, a, n, p) {
+      out = ""
+      while (homes != "" && match(s, homes)) {
+        p = RSTART; n = RLENGTH; a = substr(s, p + n, 1); out = out substr(s, 1, p - 1)
+        out = out (a !~ /[A-Za-z0-9_-]/ && tail(out) ~ /\// ? "/~" : substr(s, p, n))
+        s = substr(s, p + n)
+      }
+      return out s
+    }
+    # each <from> in s, replaced as its kind says: home wherever it is, unless it is straight under /
+    # (/root), and the rest only where a path starts, so that src/tmp/a stays
+    function swap(s, kind, from,   r, out, skip, a, n, p) {
+      r = re(from); out = ""
       while (match(s, r)) {
-        p = RSTART; n = RLENGTH
-        b = p > 1 ? substr(s, p - 1, 1) : substr(out, length(out), 1)
-        a = substr(s, p + n, 1)
-        out = out substr(s, 1, p - 1)
-        if ((solo && b ~ /[A-Za-z0-9_.~-]/) || (kind == "home" && a ~ /[A-Za-z0-9_-]/) || (kind == "name" && a ~ /[A-Za-z0-9]/)) out = out substr(s, p, n)
+        p = RSTART; n = RLENGTH; a = substr(s, p + n, 1); out = out substr(s, 1, p - 1)
+        if (kind == "home") skip = a ~ /[A-Za-z0-9_-]/ || (from !~ /^\/[^\/]+\// && !starts(out, substr(s, p, n)))
+        else if (kind == "name") skip = a ~ /[A-Za-z0-9]/ || (from !~ /^\// && out ~ /[A-Za-z0-9]$/)
+        else skip = !starts(out, substr(s, p, n))
+        if (skip) out = out substr(s, p, n)
         else if (kind == "home") out = out "~"
         else if (kind == "name") out = out (from ~ /^\// ? "/~" : "~")
         else if (kind == "beside") out = out "../"
-        else if (kind == "root") out = out (a ~ /[A-Za-z0-9_.@+-]/ ? "" : "./")
-        else { n = len(substr(s, p), b); out = out base(substr(s, p, n)) }
+        else if (kind == "root") out = out (a ~ /[A-Za-z0-9_.@+~-]/ ? "" : "./")
+        else { n = len(substr(s, p), ""); out = out base(substr(s, p, n)) }
         s = substr(s, p + n)
       }
       return out s
@@ -274,9 +296,10 @@ short() {
     BEGIN {
       mode = ENVIRON["MODE"]; n = split(ENVIRON["RULES"], line, "\n")
       for (k = 1; k <= n; k++) if (t = index(line[k], "\t")) { kinds[++m] = substr(line[k], 1, t - 1); froms[m] = substr(line[k], t + 1) }
+      for (k = 1; k <= m; k++) if (kinds[k] == "home" && froms[k] ~ /^\/[^\/]+\//) homes = homes (homes == "" ? "" : "|") re(froms[k])
     }
     {
-      s = $0
+      s = joined($0)
       # the longest first, so that a directory goes before the one it is in, and home before the same
       # directory as the one the repository is in; temporary ones last
       split("", used)
@@ -291,10 +314,12 @@ short() {
       if (mode == "path" && s ~ /^\/./) s = base(s)
       if (mode == "words") {
         gsub(/file:\/\/+/, "file:/", s); out = ""
-        while (match(s, /(^|[] \t"\047`(=:,;<>{[])\/[^\/ \t]/)) {
-          p = RSTART; if (substr(s, p, 1) != "/") p++
-          n = len(substr(s, p), p > 1 ? substr(s, p - 1, 1) : "")
-          out = out substr(s, 1, p - 1) base(substr(s, p, n)); s = substr(s, p + n)
+        while (match(s, /\/+[^\/ \t]/)) {
+          p = RSTART; n = RLENGTH - 1; out = out substr(s, 1, p - 1)
+          if (tail(out) !~ /\// && starts(out, substr(s, p, n))) {
+            n = len(substr(s, p), substr(out, length(out), 1)); out = out base(substr(s, p, n))
+          } else out = out substr(s, p, n)
+          s = substr(s, p + n)
         }
         s = out s
       }

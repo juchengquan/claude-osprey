@@ -40,8 +40,8 @@ The live app stays untouched until every item here is done.
    a commit.
 3. **The PR.** Open it as [spec.md](../build-issue/spec.md) step 1 does, on a worktree of its own.
    The body holds the marker `<!-- iterate-live -->`, the commit the live app runs, and two lists,
-   `## Changes` and `## Owed`. Claim it with `<relay>/gate.sh claim P <branch> <worktree>`, the
-   worktree as a relative path. The PR may be public: no local paths, names of people or live data.
+   `## Changes` and `## Owed`. Claim it with `<relay>/gate.sh claim P <branch> <worktree>`.
+   The PR may be public: no local paths, names of people or live data.
 4. **The way back.** On a test copy, reached through the same address forms as the live app (a proxy
    can break a start setting that works on `localhost`), go live, come back, and serve the *deploy*
    tree again, once each.
