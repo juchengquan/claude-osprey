@@ -69,6 +69,9 @@ HEAD`), that is `git diff <last>..HEAD`. When the branch was rebased since, comp
 instead: `git range-diff $(git merge-base <last> origin/<default branch>)..<last> $(git merge-base
 HEAD origin/<default branch>)..HEAD`; where that commit cannot be read, review the whole PR again.
 
+The report is posted on the PR, so write no absolute local path in it: write one from the
+repository's root, or from `~`.
+
 Findings ranked by severity, each with its evidence and the change that would fix it, and each
 marked **must fix** (wrong behaviour, a broken rule, a missing or wrong test, an unmet acceptance
 item, behaviour the issue does not define), **nit (fails safe)** in place of must fix when the

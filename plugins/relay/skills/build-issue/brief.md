@@ -88,7 +88,8 @@ findings or building a PR with no issue; a review fix is pushed once the *quick 
 body says what each decision built, lists your engineering choices, gives the mutation results and
 the checks you ran, and ends with `Closes #N` (or `Part of #N`; neither for a PR with no issue) and
 the *sign-off* lines. The `pr` skill, where installed, shapes the rest. No bare
-`@name` anywhere on GitHub.
+`@name` and no absolute local path anywhere on GitHub: write a path from the repository's root, or
+from `~`.
 
 ## Review fix rounds
 

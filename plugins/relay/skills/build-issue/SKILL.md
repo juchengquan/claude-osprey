@@ -28,6 +28,9 @@ loaded from.
 | "deploy and check" | Section 0, then [deploy.md](deploy.md) |
 | "where is #N?", "what's in flight?" | [status.md](status.md) |
 
+Nothing you post on GitHub holds an absolute local path: write it from the repository's root, or
+from `~`.
+
 In everything the owner reads, name an issue or PR by its title and number ("#23 Format the cart
 total"), never by a bare number.
 
