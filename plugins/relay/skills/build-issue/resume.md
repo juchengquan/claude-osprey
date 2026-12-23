@@ -21,3 +21,8 @@ section 1 **Long runs**):
 - an unfinished or missing one is rerun.
 
 Tell the owner which.
+
+**Where a comment's path is.** `gate.sh` posts no absolute path. One starting `~` is under home. Any
+other, `../` included, is from the main repository's root, which is the same from every worktree:
+`cd "$(git rev-parse --git-common-dir)/.." && pwd`. A bare file name was outside both, and its place
+is not on record: treat a run whose log you cannot find as missing.

@@ -45,7 +45,8 @@ it. Its **Decisions** list each answer from section 1, and each two-way choice l
 with why. Use the glossary's terms.
 
 File it with `gh issue create --title "<title>" --body-file -`, ending the body with the
-*sign-off* setting's lines. No bare `@name` anywhere on GitHub.
+*sign-off* setting's lines. No bare `@name` and no absolute local path anywhere on GitHub: write
+a path from the repository's root, or from `~`.
 
 ## 3. Ask for approval
 
