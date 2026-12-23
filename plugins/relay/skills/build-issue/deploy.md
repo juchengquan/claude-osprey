@@ -5,10 +5,9 @@ the owner there is nothing to run.
 
 **An `iterate-live` round may be on.** Before the check, look for one with the command at the top of
 [iterate-live](../iterate-live/SKILL.md). If its `## Changes` has anything live, tell the owner that
-this deploy replaces it with the default branch, and ask before going on. When they say to: after the
-deploy, serve the *deploy* tree again as the *go live* setting says, confirm at the real address that
-the deployed commit runs, and comment on that PR which commit was deployed, so that its session brings
-it in before its next update.
+this deploy replaces it with the default branch, and ask before going on. When they say to, comment on
+that PR, after the deploy, which commit was deployed, so that its session brings it in before its next
+update.
 
 1. **The head is green.** Deploy only a head that has passed *check*: after fetching, read the
    default branch's tip and accept a green record or a run this session made that names it. Where
@@ -27,7 +26,9 @@ it in before its next update.
    docs-exempt, or just checked — never to whatever the remote holds by then. The deploy command
    deploys the tree as it stands: it does not fetch, pull or reset it; where it must update the
    tree itself, it fast-forwards to that same commit.
-3. Show each of its post-deploy checks, with the evidence for each: the command run and what it
+3. Where the project has a *go live* setting, first serve the *deploy* tree again as it says, and
+   confirm at the real address that the deployed commit runs: a round that has merged or closed may
+   have left its own build live. Then show each of the post-deploy checks, with the evidence for each: the command run and what it
    printed, or what was seen; and each *guarded files* hash, unchanged.
 4. A check that fails is reported as it is, with its evidence. Rolling back is the owner's call.
 

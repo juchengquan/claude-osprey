@@ -61,7 +61,7 @@ For each piece of feedback, on this branch (the exception to `build-issue`'s **N
    the owner could reach that was not tried, a device or language not looked at. Push the branch,
    then edit the body.
 3. **Smoke.** Confirm that the live app still runs the last change marked live (at first, the commit
-   the branch was cut from). If a deploy replaced it, stop, tell the owner, and bring the deployed
+   the PR body says it runs). If a deploy replaced it, stop, tell the owner, and bring the deployed
    commit into the branch first: going live without it would undo that deploy. Then take the
    *backup* and prove the copy whole, build in a folder the live app does not run from, keeping the
    live build for the way back, and run the *smoke check* on the new one.
@@ -80,9 +80,9 @@ what they bring.
 
 **Not deferred: money, stored data, security.** A change to how money or stored data is calculated or
 written, or to security or permissions, gets its automated tests, and a review by a separate agent
-([review.md](../build-issue/review.md)), before it goes live; in doubt, it counts. A change that alters the shape of stored
-data (a new column, table, index or type), or needs what the *hard rules* do not allow, leaves the
-mode: file it with `file-issue`.
+([review.md](../build-issue/review.md)), before it goes live; in doubt, it counts. A change that
+alters the shape of stored data (a new column, table, index or type), or needs what the *hard rules*
+do not allow, leaves the mode: file it with `file-issue`.
 
 **The limit.** After 20 changes or two days, or the limit the owner gave, say how much is owed and
 recommend exiting.
@@ -105,10 +105,10 @@ The PR goes through `build-issue` as a PR with no issue, always in the **full** 
    What changed after a review is reviewed too.
 5. **Merge** as [merge.md](../build-issue/merge.md) says, and leave its clean-up for step 6: the live
    app still runs from this branch's build, and `gate.sh cleanup` deletes the worktree with it.
-6. **Move the live app** to the default branch, on the owner's word: "deploy and check", then serve
-   the *deploy* tree again as *go live* says; or *go live* from the default branch where there is no
-   *deploy* setting. Confirm at the real address that it runs that commit. Only then clean up
-   ([after-merge.md](../build-issue/after-merge.md) section 2), with every build folder the round made.
+6. **Move the live app** to the default branch, on the owner's word: "deploy and check", which
+   serves the *deploy* tree again; or *go live* from the default branch where there is no *deploy*
+   setting. Confirm at the real address that it runs that commit. Only then run
+   `<relay>/gate.sh cleanup <worktree> <branch>`, and remove every build folder the round made.
 
 The mode is over when the live app runs the default branch and the clean-up is done. Tell the owner,
 and that changes go through issues again.
