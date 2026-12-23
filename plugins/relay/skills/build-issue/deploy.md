@@ -3,6 +3,10 @@
 Only when the owner says so, and only where the project has a *deploy* setting; without one, tell
 the owner there is nothing to run.
 
+**An `iterate-live` round may be on.** Look for an open PR whose body holds `<!-- iterate-live -->`
+(`gh pr list --state open --json number,title,body`). If its `## Changes` has anything live, tell the
+owner that this deploy replaces it with the default branch, and ask before going on.
+
 1. **The head is green.** Deploy only a head that has passed *check*: after fetching, read the
    default branch's tip and accept a green record or a run this session made that names it. Where
    the tip has none, find the nearest commit at or below it that has one; a tip whose difference

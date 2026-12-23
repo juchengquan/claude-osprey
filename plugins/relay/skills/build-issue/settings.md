@@ -1,6 +1,6 @@
 # The `## Building issues` section
 
-Every project-specific value the `relay` skills (`file-issue`, `build-issue` and `fast-track`) use comes from a
+Every project-specific value the `relay` skills (`file-issue`, `build-issue` and `iterate-live`) use comes from a
 `## Building issues` section in the project's `CLAUDE.md` (or `AGENTS.md`).
 
 ## When the section or a setting is missing
@@ -39,11 +39,9 @@ the repository root.
 | **Review extras** | no | Checks the reviewer runs when a change includes something, such as a migration tried on a copy of real data | Run when the condition holds: one that needs no judgement of the code starts as its own agent beside the reviewer, the rest by the reviewer |
 | **CI wait** | no | How long to wait for the PR's CI checks | Default 30 minutes |
 | **Deploy** | no | The tree to deploy from, the deploy command (it does not fetch, pull or reset that tree), and the post-deploy checks to show | Only on "deploy and check"; without it there is nothing to deploy, and the default branch is checked after each group of merges instead of before a deploy |
-| **Backup** | no | How to copy the data the live app holds, and how to tell that the copy is whole, such as `scripts/backup.sh` and the same number of rows | `fast-track`, before each update of the live app |
-| **Smoke check** | no | What shows in a minute or two that a build is not broken, on test data: the pages or endpoints it opens, and how | `fast-track`, before each update; needed there |
-| **Go live** | no | For `fast-track`: how a build outside the live tree becomes the live one, the address to check, and the way back | `fast-track`; needed there. "Deploy and check" uses *deploy* |
-| **Test at once** | no | Changes that get their tests before they go live, fast track or not | `fast-track`; default: how stored data or money is written or calculated, security, permissions |
-| **Fast-track limit** | no | When `fast-track` recommends wrapping up | Default 20 changes or two days |
+| **Backup** | no | How to copy the data the live app holds, and how to tell that the copy is whole, such as `scripts/backup.sh` and the same number of rows | `iterate-live`, before each update of the live app |
+| **Smoke check** | no | What shows in a minute or two that a build is not broken, on test data: the pages or endpoints it opens, and how | `iterate-live`, before each update; needed there |
+| **Go live** | no | How a build made outside the *deploy* setting's tree is served in place of the live one, the address to check, and the way back | `iterate-live`; needed there. "Deploy and check" uses *deploy*, and the two never share a tree |
 | **Approval label** | no | The label that marks an issue approved for building | Default `ready-for-agent` (the name the `triage` skill uses) |
 | **Issue template** | no | The headings an issue in this project has, or a path to a template | `file-issue` writes to it; default its own template |
 | **Sign-off** | no | Lines that end every commit message and PR body | Appended as given |
@@ -84,8 +82,6 @@ Issues are filed, built, merged and deployed through the `relay` skills (`file-i
 - **Backup:** `<command>`; whole when <condition>
 - **Smoke check:** `<command>` on <test data>: <pages or endpoints>
 - **Go live:** build in `<tree>`, `<command>`; check `<address>`; back with `<command>`
-- **Test at once:** <areas>
-- **Fast-track limit:** <N> changes or <N> days
 - **Approval label:** `ready-for-agent`
 - **Issue template:** <headings, or a path>
 - **Deploy:** from `<tree>`, `<command>`; then show:
