@@ -69,8 +69,8 @@ For each piece of feedback, on this branch (the exception to `build-issue`'s **N
    of what was seen working; the rest is reported as built and not looked at.
 5. **Go live**, and confirm at the real address. When that fails, take the way back at once, confirm
    the address again, and only then find out why, on the test copy.
-6. **Mark** the change live in `## Changes`, and check the *guarded files*. Start the *quick check* in
-   the background, where there is one; a red goes to the top of `## Owed`.
+6. **Mark** the change live in `## Changes`, and check the *guarded files*. Run the *quick check*
+   now, where there is one, waiting for it; a red goes to the top of `## Owed`.
 
 A step that fails leaves the live app on the version it had. **The way back restores the code, never
 the data**: restoring a backup loses what was entered since, and is the owner's call each time.
