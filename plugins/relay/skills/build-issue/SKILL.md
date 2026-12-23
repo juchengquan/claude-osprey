@@ -7,7 +7,8 @@ description: "Build an approved GitHub issue into a merge-ready PR, and merge it
 
 The owner approves an issue; it comes back as a PR ready to merge as it stands, and merges when the
 owner says so. Three things are the owner's alone: approving what is built, saying "merge" (after
-the ready report, or with the approval), and every deploy (`iterate-live` asks its own word). One PR starts without that approval: the
+the ready report, or with the approval), and every deploy (for a live round, `iterate-live` asks for
+one word covering its updates). One PR starts without that approval: the
 fix for a red found at a deploy ([main-check.md](main-check.md) section 4), which still merges only
 on their word. This session is the orchestrator: it hands the work to builders and a reviewer,
 checks what comes back, reports, and merges on the owner's word; builders and reviewers never merge.
