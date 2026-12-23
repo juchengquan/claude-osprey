@@ -43,7 +43,7 @@ To switch it off and on again: `claude plugin disable pr-radar@claude-osprey` an
 
 ## relay
 
-Two skills that take a request from you to a merged PR, with you deciding at three points: what
+Three skills. Two take a request from you to a merged PR, with you deciding at three points: what
 gets built, when it merges, and when it deploys. Everything between runs on its own.
 
 ```
@@ -83,6 +83,13 @@ reads the report       ◄──  what it does, what was checked, decisions to c
 
 The issue's `build-issue:` comments are the record of each build, so a fresh session can pick up
 where another stopped. Builders and reviewers never merge or deploy.
+
+- **`fast-track`**: say "fast track" when you are using the live app and want each fix in front of you
+  now. Fixes go on one branch and go live one by one, each after a backup, a build outside the live
+  folder, a quick smoke check and one look at the thing that changed. What still needs testing is
+  kept as a list on a draft PR. On **"exit fast track"** the list is worked off and the branch passes
+  the same review and checks as any other PR before it merges. Changes to how money or stored data
+  is handled get their tests at once.
 
 They work in any coding agent that loads skills, and use the GitHub CLI (`gh`, or the same CLI
 installed as `gh-cli`). They work beside the skills in
@@ -125,14 +132,14 @@ In Claude Code:
 ```
 
 or `claude plugin install relay --marketplace juchengquan/claude-osprey` from a shell. The skills
-then run as `/relay:file-issue` and `/relay:build-issue`, or on their own when you say "file an
+then run as `/relay:file-issue`, `/relay:build-issue` and `/relay:fast-track`, or on their own when you say "file an
 issue for …" or "run #N".
 
 In OpenCode, Codex, Cursor and the other agents the [`skills`](https://github.com/vercel-labs/skills)
 CLI supports:
 
 ```
-npx skills add juchengquan/claude-osprey --skill file-issue --skill build-issue -g
+npx skills add juchengquan/claude-osprey --skill file-issue --skill build-issue --skill fast-track -g
 ```
 
 Install them one way per agent: in Claude Code, the plugin alone, or each skill appears twice.

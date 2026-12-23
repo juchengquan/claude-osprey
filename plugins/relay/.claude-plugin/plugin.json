@@ -1,7 +1,7 @@
 {
   "name": "relay",
-  "version": "0.1.18",
-  "description": "From a request to a merged PR: file-issue turns what the owner describes into an approved GitHub issue; build-issue hands it to builders and a reviewer, brings back a merge-ready PR, and merges it on the owner's word",
+  "version": "0.1.19",
+  "description": "From a request to a merged PR: file-issue turns what the owner describes into an approved GitHub issue; build-issue hands it to builders and a reviewer, brings back a merge-ready PR, and merges it on the owner's word; fast-track puts feedback on a live app in front of the owner in minutes, and tests and reviews it all before it merges",
   "author": {
     "name": "juchengquan"
   },
