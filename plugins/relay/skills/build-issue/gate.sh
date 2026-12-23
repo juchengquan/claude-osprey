@@ -110,7 +110,8 @@
 # each issue once. No comment it posts holds an absolute local path, since a repository may be public:
 # a path in the main repository is written from its root (.git/relay/x.log), one beside it from ../,
 # any other under home from ~, and any other given as a log, record, worktree or evidence as its file
-# name. What it prints for the caller to use keeps the full path. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
+# name. A relative one is posted as given: give it from that root. When a text cannot be shortened,
+# nothing is posted. What it prints for the caller to use keeps the full path. <head> is a full 40-character sha. GATE_WAIT (seconds, default 120) bounds each wait on
 # GitHub, polled every GATE_INTERVAL seconds (default 5); GATE_CALL_LIMIT (default 60) bounds
 # each gh call and each git call that reaches origin. Needs git and gh (or gh-cli); approve and
 # approval need shasum too.
@@ -204,17 +205,26 @@ rebase() { echo "rebase: $*"; exit 3; }
 # short <mode>: stdin with its local paths shortened, as the top of this file says; what is already
 # short stays as it is. <mode> says what stdin is:
 #   text   prose: only the repository, home and temporary directories go, so "GET /health" stays
-#   words  a few words that may name paths: every word still starting with / becomes its file name
+#   words  a few words that may name paths: each path in it starting with / becomes its file name. One
+#          with spaces has to be quoted, or its end reads as more words
 #   path   one path, spaces and all: still starting with /, it becomes its file name
+# Where a match is in doubt it is replaced: odd text is better than a username. Callers use shorten.
 short() {
-  local common root home=${HOME:-} real= rules= r
-  home=${home%/}
-  if [ -n "$home" ]; then
+  local common root home real rules= r name
+  # home as HOME says and as the password database does, each also with its links followed
+  for home in "${HOME:-}" "$(unset HOME; printf '%s' ~)"; do
+    home=${home%/}
+    case $home in /?*) ;; *) continue;; esac
     real=$(cd "$home" 2>/dev/null && pwd -P)
-    for r in "$home" "$real" "${real#/private}"; do [ -n "$r" ] && rules+="home"$'\t'"$r"$'\n'; done
-    # home as Claude Code writes it into a directory name: /Users/me is -Users-me
-    rules+="name"$'\t'"/$(LC_ALL=C tr -c 'A-Za-z0-9\n' - <<<"$home")"$'\n'
-  fi
+    for r in "$home" "$real" "${real#/private}"; do
+      case $r in /?*) rules+="home"$'\t'"$r"$'\n'"home"$'\t'"/System/Volumes/Data$r"$'\n';; esac
+    done
+    # home as Claude Code writes it into a directory name: /Users/me is -Users-me. One like -root is
+    # an ordinary word, so it counts only after a slash
+    name=$(LC_ALL=C tr -c 'A-Za-z0-9\n' - <<<"$home")
+    case $home in /*/*) ;; *) name=/$name;; esac
+    rules+="name"$'\t'"$name"$'\n'
+  done
   if common=$(git rev-parse --git-common-dir 2>/dev/null) && [ -n "$common" ] && common=$(cd "$common" 2>/dev/null && pwd -P); then
     root=${common%/*}
     for r in "$root" "${root#/private}"; do
@@ -227,68 +237,89 @@ short() {
   for r in "$r" /private/tmp /tmp /private/var/folders /var/folders; do [ -n "$r" ] && rules+="temp"$'\t'"$r/"$'\n'; done
   LC_ALL=C RULES=$rules MODE=$1 awk '
     function base(p) { sub(/\/+$/, "", p); sub(/^.*\//, "", p); return p }
-    # each <from> in s that starts a path, replaced as its kind says
-    function swap(s, kind, from,   out, i, b, a, n, w) {
-      out = ""
-      while ((i = index(s, from)) > 0) {
-        b = i > 1 ? substr(s, i - 1, 1) : substr(out, length(out), 1)
-        a = substr(s, i + length(from), 1); n = length(from)
-        out = out substr(s, 1, i - 1)
-        if ((kind != "name" && b ~ /[A-Za-z0-9_.~-]/) || (kind == "home" && a ~ /[A-Za-z0-9_-]/)) out = out from
+    # t as a regular expression, each slash in it one or more
+    function re(t,   o, i, c) {
+      o = ""
+      for (i = 1; i <= length(t); i++) {
+        c = substr(t, i, 1)
+        o = o (c == "/" ? "/+" : (index("\\.[](){}*+?|^$", c) ? "\\" c : c))
+      }
+      return o
+    }
+    # the length of the path s starts with, after the character q: to the closing quote, or the word
+    function len(s, q) {
+      if (mode == "path") return length(s)
+      if (q ~ /["\047`]/ && index(s, q)) return index(s, q) - 1
+      return match(s, /[] \t"\047`),;<>}]/) ? RSTART - 1 : length(s)
+    }
+    # each <from> in s, replaced as its kind says. A directory straight under / (/root, /app), and a
+    # temporary one, is replaced only where a path starts: src/tmp/a is another path
+    function swap(s, kind, from,   r, out, solo, b, a, n, p) {
+      r = re(from); out = ""; solo = (kind == "temp" || from ~ /^\/[^\/]*\/?$/) && kind != "name"
+      while (match(s, r)) {
+        p = RSTART; n = RLENGTH
+        b = p > 1 ? substr(s, p - 1, 1) : substr(out, length(out), 1)
+        a = substr(s, p + n, 1)
+        out = out substr(s, 1, p - 1)
+        if ((solo && b ~ /[A-Za-z0-9_.~-]/) || (kind == "home" && a ~ /[A-Za-z0-9_-]/) || (kind == "name" && a ~ /[A-Za-z0-9]/)) out = out substr(s, p, n)
         else if (kind == "home") out = out "~"
-        else if (kind == "name") out = out "/~"
+        else if (kind == "name") out = out (from ~ /^\// ? "/~" : "~")
         else if (kind == "beside") out = out "../"
         else if (kind == "root") out = out (a ~ /[A-Za-z0-9_.@+-]/ ? "" : "./")
-        else {
-          w = substr(s, i)
-          if (match(w, /[] \t"\047`),;<>]/)) w = substr(w, 1, RSTART - 1)
-          n = length(w); out = out base(w)
-        }
-        s = substr(s, i + n)
+        else { n = len(substr(s, p), b); out = out base(substr(s, p, n)) }
+        s = substr(s, p + n)
       }
       return out s
     }
     BEGIN {
-      n = split(ENVIRON["RULES"], line, "\n"); mode = ENVIRON["MODE"]
+      mode = ENVIRON["MODE"]; n = split(ENVIRON["RULES"], line, "\n")
       for (k = 1; k <= n; k++) if (t = index(line[k], "\t")) { kinds[++m] = substr(line[k], 1, t - 1); froms[m] = substr(line[k], t + 1) }
     }
     {
       s = $0
-      if (mode != "text" && s !~ /:\/\//) gsub(/\/\/+/, "/", s)
-      # the longest first, so that a directory goes before the one it is in; temporary ones last
+      # the longest first, so that a directory goes before the one it is in, and home before the same
+      # directory as the one the repository is in; temporary ones last
       split("", used)
       for (j = 1; j <= m; j++) {
         best = 0
         for (k = 1; k <= m; k++) if (!(k in used)) {
-          len = (kinds[k] == "temp" ? 0 : 100000) + length(froms[k])
-          if (!best || len > bestlen) { best = k; bestlen = len }
+          l = (kinds[k] == "temp" ? 0 : 100000) + length(froms[k]) - (kinds[k] == "beside")
+          if (!best || l > bestl) { best = k; bestl = l }
         }
         used[best] = 1; s = swap(s, kinds[best], froms[best])
       }
       if (mode == "path" && s ~ /^\/./) s = base(s)
       if (mode == "words") {
-        out = ""
-        while (match(s, /[^ \t]+/)) {
-          w = substr(s, RSTART, RLENGTH); if (w ~ /^\/./) w = base(w)
-          out = out substr(s, 1, RSTART - 1) w; s = substr(s, RSTART + RLENGTH)
+        gsub(/file:\/\/+/, "file:/", s); out = ""
+        while (match(s, /(^|[] \t"\047`(=:,;<>{[])\/[^\/ \t]/)) {
+          p = RSTART; if (substr(s, p, 1) != "/") p++
+          n = len(substr(s, p), p > 1 ? substr(s, p - 1, 1) : "")
+          out = out substr(s, 1, p - 1) base(substr(s, p, n)); s = substr(s, p + n)
         }
         s = out s
       }
       print s
     }'
 }
+# shorten <mode> <text> [<more>]: sets clean to <text> as short gives it. Where that fails it dies,
+# saying <more>, so that no comment is posted, or taken as already there, without its paths checked
+shorten() {
+  clean=; [ -n "$2" ] || return 0
+  clean=$(short "$1" <<<"$2") && [ -n "$clean" ] ||
+    die "could not shorten the local paths in what was to be posted; nothing posted${3:-}"
+}
 # comment N <body>: post it on issue N, and say so
 comment() {
-  local b; b=$(short text <<<"$2")
-  if recorded "$1" "$b"; then echo "already recorded on issue $1: $b"; return; fi
-  post "$1" "$b"
+  shorten text "$2"
+  if recorded "$1" "$clean"; then echo "already recorded on issue $1: $clean"; return; fi
+  post "$1" "$clean"
 }
 # post N <body> [<more>]: post it on issue (or PR) N, its local paths shortened, and say so. Every
 # comment goes through here. A failure says <more> after why
 post() {
-  local b; b=$(short text <<<"$2") && [ -n "$b" ] || die "could not shorten the paths in the comment for issue $1; nothing posted${3:-}"
-  bounded "$GH" issue comment "$1" --body "$b" >/dev/null || die "commenting on issue $1 failed: $(why)${3:-}"
-  echo "commented on issue $1: $b"
+  shorten text "$2" "${3:-}"
+  bounded "$GH" issue comment "$1" --body "$clean" >/dev/null || die "commenting on issue $1 failed: $(why)${3:-}"
+  echo "commented on issue $1: $clean"
 }
 # latest N <test>: the latest comment on issue or PR N whose body passes the jq <test>, from an
 # account GitHub marks OWNER, MEMBER or COLLABORATOR; an empty line when there is none
@@ -479,7 +510,7 @@ ready)
   [ "$head" = "$H" ] || die "PR $P's head moved to $head while it was being readied"
   [ "$mergeable $status" = "MERGEABLE CLEAN" ] || die "PR $P reads $mergeable $status, not MERGEABLE CLEAN"
   echo "PR #$P reads MERGEABLE CLEAN at $H"
-  if [ "$E" = docs-only ]; then E="check not run (docs-only)"; else E="check green $(short words <<<"$E")"; fi
+  if [ "$E" = docs-only ]; then E="check not run (docs-only)"; else shorten words "$E"; E="check green $clean"; fi
   post "$N" "build-issue: ready in PR #$P at $H; $E"
   undo=
   ;;
@@ -532,9 +563,10 @@ approval)
   ;;
 claim)
   [ $# -eq 3 ] || usage "claim needs N <branch> <worktree>"
+  shorten path "$3"; where=$clean
   bounded "$GH" issue edit "$1" --add-assignee @me >/dev/null || die "could not assign issue $1: $(why)"
   echo "assigned issue $1 to @me"
-  comment "$1" "build-issue: building on $2 in $(short path <<<"$3")"
+  comment "$1" "build-issue: building on $2 in $where"
   ;;
 started)
   [ $# -eq 2 ] || [ $# -eq 3 ] || usage "started needs N <run> [<where>]"
@@ -549,7 +581,8 @@ started)
     gd=$(git rev-parse --absolute-git-dir) && mkdir -p "$gd/relay" 2>"$errf" || die "could not make the log directory: $(why)"
     where="$gd/relay/$R-$(git rev-parse --short HEAD).log"
   fi
-  post "$N" "build-issue: $R on $sha; output $(short words <<<"$where")"
+  shorten words "$where"
+  post "$N" "build-issue: $R on $sha; output $clean"
   [ $# -eq 3 ] || echo "$where"
   ;;
 decide)
@@ -686,20 +719,20 @@ record)
   full_sha "$L" "<last commit>"
   [ $# -gt "$na" ] || usage "record $F needs <last commit>${want:+ $want}, then the group's <P>:<N> ..."
   case $F in
-    green) rec=$(short path <<<"$1") log=$(short path <<<"$2")
+    green) shorten path "$1"; rec=$clean; shorten path "$2"; log=$clean
       res="main at $L checks ok (record $rec, log $log)";;
     already-checked)
       full_sha "$3" "<checked head>"
-      rec=$(short path <<<"$1") log=$(short path <<<"$2")
+      shorten path "$1"; rec=$clean; shorten path "$2"; log=$clean
       res="main at $L checks ok (record $rec, log $log), tree already checked"
       [ "$3" = "$L" ] || res+=" (same tree as $3)";;
     red)
-      log=$(short path <<<"$2")
+      shorten path "$2"; log=$clean
       if [ "$3" = - ]; then res="main at $L checks fails — $1 (log $log)"
       else full_sha "$3" "<first red>"; res="main at $L checks fails at $3 — $1 (log $log)"; fi;;
     superseding)
       full_sha "$1" "<green commit>"; full_sha "$4" "<red commit>"
-      green=$1 red=$4 rec=$(short path <<<"$2") log=$(short path <<<"$3")
+      green=$1 red=$4; shorten path "$2"; rec=$clean; shorten path "$3"; log=$clean
       res="main at $1 checks ok (record $rec, log $log), superseding the red at $4";;
     not-run) res="main check at $L not run ($1); group unchecked";;
     docs-only) res="docs-only group at $L, no main check";;
@@ -715,7 +748,7 @@ record)
   for i in "${!gc[@]}"; do
     c="build-issue: merged in PR #${gp[i]} as ${gc[i]}; $res"
     [ -n "$grp" ] && c+="; $grp; ${gc[i]} is this issue's merge"
-    c=$(short text <<<"$c")
+    shorten text "$c" "${posted:+; already recorded on $posted}"; c=$clean
     if recorded "${gn[i]}" "$c" "${posted:+; already recorded on $posted}"; then echo "already recorded on issue ${gn[i]}: $c"
     else post "${gn[i]}" "$c" "${posted:+; already recorded on $posted}"; fi
     posted+="${posted:+, }issue ${gn[i]}"

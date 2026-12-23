@@ -130,6 +130,21 @@ expect() {
 status() { printf '%s\n' "$@" > "$STUB/pr/7/status"; }
 failgh() { echo "$1 $2" > "$STUB/fail"; rm -f "$STUB/failcount"; }
 nofail() { rm -f "$STUB/fail" "$STUB/failcount"; }
+# awkfail <n>: the nth awk gate.sh runs to shorten paths fails, or with 0 all of them; awkok ends it
+realawk=$(command -v awk)
+awkfail() {
+  echo "$1" > "$STUB/awkfail"
+  cat > "$T/bin/awk" <<AWK
+#!/bin/bash
+if [ -n "\${MODE:-}" ]; then
+  n=\$((\$(cat "$STUB/awkcount" 2>/dev/null || echo 0) + 1)); echo \$n > "$STUB/awkcount"
+  case \$(cat "$STUB/awkfail") in 0|\$n) exit 2;; esac
+fi
+exec "$realawk" "\$@"
+AWK
+  chmod +x "$T/bin/awk"; rm -f "$STUB/awkcount"
+}
+awkok() { rm -f "$T/bin/awk" "$STUB/awkfail" "$STUB/awkcount"; }
 no_comment() { [ ! -s "$STUB/comments/$1" ]; }
 is_draft() { [ -f "$STUB/pr/7/draft" ]; }
 ready_called() { grep -q "^gh pr ready 7$" "$STUB/calls.log"; }
@@ -413,6 +428,11 @@ docs_comment() { [ "$(cat "$STUB/comments/4")" = "build-issue: ready in PR #7 at
 expect "ready, docs-only: says the check did not run" 0 "already ready" docs_comment
 status BLOCKED
 run "$T/wt" ready 7 6 "$H" "log x";   expect "already ready, then not CLEAN: back to draft too" 1 "^gate: .*MERGEABLE BLOCKED.*back to draft" "no_comment 6" is_draft
+status CLEAN; awkfail 1
+run "$T/wt" ready 7 160 "$H" "log x"; expect "ready, the evidence cannot be shortened: refused, back to draft" 1 "^gate: could not shorten.*back to draft" "no_comment 160" is_draft
+awkfail 2
+run "$T/wt" ready 7 160 "$H" "log x"; expect "ready, the comment cannot be shortened: refused, back to draft" 1 "^gate: could not shorten.*back to draft" "no_comment 160" is_draft
+awkok
 rm "$STUB/pr/7/draft"; status CLEAN
 
 echo "started"
@@ -579,6 +599,35 @@ run "$T/wt" approve 155 ready-for-agent 2026-12-23 "go, log it in $HOME/notes"
 expect "approve again, a path in the words: already recorded, not posted twice" 0 "already recorded on issue 155" '[ "$(comments 155 | grep -c "approved by the owner")" = 1 ]'
 run "$T/wt" decide 156 2026-12-23 "Q1: keep $R/data and $HOME"
 expect "decide: the answers" 0 "commented on issue 156" '[ "$(last 156)" = "Decisions⏎⏎Q1: keep data and ~" ]'
+posted() { [ "$(last "$1")" = "build-issue: merged in PR #7 as $M7; main check at $M7 not run ($2); group unchecked" ]; }
+run "$T/repo" record not-run "$M7" "cc -I$HOME/inc -L$R/lib, $encoded--r and $encoded/x, ${HOME}2/x, /System/Volumes/Data$HOME/d, ${HOME%/*}//me/e" 7:158
+expect "record not-run: home after a flag, as a name on its own, doubled slashes, the data volume; not a longer name" 0 "commented on issue 158" \
+  'posted 158 "cc -I~/inc -Llib, ~--r and ~/x, ../h/me2/x, ~/d, ~/e"'
+run "$T/repo" record not-run "$M7" "https://a.b/tmp/x, sha $M7, é — a/b, \"/tmp/a b/c.log\", 100%" 7:159
+expect "record not-run: a URL, a sha, UTF-8 and a relative path stay; a quoted temporary path goes whole" 0 "commented on issue 159" \
+  'posted 159 "https://a.b/tmp/x, sha $M7, é — a/b, \"c.log\", 100%"'
+( unset HOME; cd "$T/repo" && "$GATE" record not-run "$M7" "in $realhome/x" 7:161 > /dev/null 2>&1 ); rc=$? out=
+expect "record not-run: home found with HOME unset" 0 "" 'posted 161 "in ~/x"'
+run "$T/wt" started 162 review "log '/srv/bob/a b.log', log=/srv/bob/x.log (/srv/bob/y.log) at:/srv/z.log [/srv/w.log] \`/srv/v.log\` file:///srv/u.log https://a.b/c"
+expect "started with <where>: paths in quotes, brackets, after = and :" 0 "commented on issue 162" \
+  '[[ "$(last 162)" == *"; output log '"'"'a b.log'"'"', log=x.log (y.log) at:z.log [w.log] \`v.log\` file:u.log https://a.b/c" ]]'
+run "$T/repo" claim 154 feat/w "/tmp/a b/wt"
+expect "claim: a temporary worktree with a space: its name" 0 "commented on issue 154" '[ "$(last 154)" = "build-issue: building on feat/w in wt" ]'
+fakehome=$HOME; export HOME=$beside
+run "$T/repo" record green "$M7" "$beside/.cache/x.json" "$beside/wt/7.log" 7:163
+expect "record: the repository directly in home: what is beside it from ~" 0 "commented on issue 163" '[ "$(last 163)" = "$ok7 (record ~/.cache/x.json, log ~/wt/7.log)" ]'
+run "$T/repo" record green "$M7" "$R/.git/7.json" "$R/7.log" 7:164
+expect "record: the repository directly in home: in it from its root" 0 "commented on issue 164" '[ "$(last 164)" = "$ok7 (record .git/7.json, log 7.log)" ]'
+export HOME=$fakehome
+mkdir -p "$STUB/issue/165"; echo b > "$STUB/issue/165/body"; cannot="^gate: could not shorten"
+awkfail 0; run "$T/repo" claim 165 feat/y ../wt;              expect "claim, nothing can be shortened: refused, nothing posted or assigned" 1 "$cannot" "no_comment 165" '[ ! -s "$STUB/issue/165/assignees" ]'
+awkfail 1; run "$T/repo" approve 165 ready-for-agent d "go";  expect "approve, the comment cannot be shortened: refused, not called recorded" 1 "$cannot" "no_comment 165"
+awkfail 1; run "$T/repo" merged 7 165;                        expect "merged, the comment cannot be shortened: refused, not called recorded" 1 "$cannot" "no_comment 165"
+awkfail 1; run "$T/wt" started 165 review here;               expect "started, the output cannot be shortened: refused" 1 "$cannot" "no_comment 165"
+awkfail 2; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the log cannot be shortened: refused" 1 "$cannot" "no_comment 165"
+awkfail 3; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, the comment cannot be shortened: refused, not called recorded" 1 "$cannot" "no_comment 165"
+awkfail 4; run "$T/repo" record green "$M7" a.json a.log 7:165; expect "record, posting cannot shorten: refused" 1 "$cannot" "no_comment 165"
+awkok
 run "$T/wt" started 157 check; full=$(tail -1 <<<"$out"); echo ok > "$full"
 root=$(cd "$T/wt" && cd "$(git rev-parse --git-common-dir)/.." && pwd -P)
 expect "started: from another worktree, the short location leads to the log" 0 "commented on issue 157" \

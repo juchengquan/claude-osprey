@@ -14,7 +14,7 @@ Read only; change nothing. The issues, PRs and worktrees are the whole record.
    comment names) and each PR to its worktree (by branch).
 3. **Report** one line per build: the issue by title and number, its stage (the latest
    `build-issue:` comment, and when; where it names a run's output, whether that output is finished
-   and green, SKILL.md section 1 **Long runs**), whether its approval says `merge on ready`
+   and green, SKILL.md section 1 **Long runs**; [resume.md](resume.md) says where its path is), whether its approval says `merge on ready`
    (`<skill dir>/gate.sh approval N`, which only reads; for a PR with no issue,
    `gate.sh decisions P`), its PR by title and number with draft/ready and mergeable, and its
    worktree. A PR with no issue ([spec.md](spec.md)) is a build of its own: its `build-issue:`
