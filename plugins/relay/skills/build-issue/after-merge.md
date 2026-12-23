@@ -25,7 +25,9 @@ commit last. If it says the PR is `OPEN`, it did not merge: say so, delete nothi
 why: a conflict (`gh pr view N --json mergeable,mergeStateStatus`), a failing check, or a merge
 never completed. Rebase it if a conflict is the cause.
 
-**Clean up.** From the main repository run `<skill dir>/gate.sh cleanup <worktree> <branch>`: it
+**Clean up.** Where the PR's body holds `<!-- iterate-live -->`, not yet: the live app may run from its
+worktree. Follow [iterate-live](../iterate-live/SKILL.md) **Exit** step 6 first. Otherwise, from the
+main repository run `<skill dir>/gate.sh cleanup <worktree> <branch>`: it
 removes the worktree, the local branch and the remote branch, says which were already gone, and
 prints the local branch's old tip, which the rebase of any PR stacked on it needs (section 3).
 
