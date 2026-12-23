@@ -22,7 +22,8 @@ variable or `$(pwd)`, use the literal path: a guard doesn't clear the check. Cla
 removal it can't check in advance, even in bypass mode, and that prompt blocks the build.
 
 Every file the *guarded files* setting names keeps its hash: check it before you start and again
-before you report. Other builds share this machine: never load it on purpose.
+before you report. Other builds share this machine: never load it on purpose. Run tests, checks and
+mutation checks one at a time, never several at once, in any script too.
 
 ## Read first
 
@@ -54,9 +55,9 @@ Stop the same way when investigation shows the issue's plan will not work as wri
 - **Mutation check** for every guard or rule you add, in a **scratch copy** of the tree (outside
   the worktree, deleted afterwards): undo the guard there, run the tests there, and record which
   fail. The worktree's files stay exactly as committed. The first build checks every guard it adds.
-  A review fix round checks only the guards that round added or changed, within the *mutation time
-  limit* setting (default 20 minutes); the guards left when it runs out are listed in the report as
-  unchecked. A run naming more than one test file goes
+  Run them one at a time. A review fix round checks only the guards that round added or changed,
+  within the *mutation time limit* setting (default 20 minutes); the guards left when it runs out
+  are listed in the report as unchecked. A run naming more than one test file goes
   through the *heavy checks* setting where there is one, as building checks do.
 - **Private copies of outside services** that a test starts (a database, a local AI service, a
   daemon) run with their own home and data in a temporary directory and no outbound network, so a

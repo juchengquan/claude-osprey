@@ -48,8 +48,9 @@ nothing in the worktree; scratch work, mutation checks included, goes in a scrat
 session's own temporary directory. Run the PR's own tests, or the *quick check* setting, and the
 *extra tests*; the full *check* is the orchestrator's. A scratch run naming more than one test file
 goes through the *heavy checks* setting where there is one, as building checks do, and a green check
-record naming the head may be cited instead of rerunning anything heavy. Every file the *guarded
-files* setting names keeps its hash, before and after your runs.
+record naming the head may be cited instead of rerunning anything heavy. Every file the
+*guarded files* setting names keeps its hash, before and after your runs. Run tests, checks and
+mutation checks one at a time, never several at once, in any script too.
 
 ## Time limits
 
